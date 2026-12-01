@@ -83,6 +83,27 @@ export async function moderateSubmission(
   const { error } = await supabase.from("submissions").update({ status: decision }).eq("id", id);
   if (error) return { error: error.message };
 
+  // Approving a submission with an attached photo publishes it as the
+  // vehicle's official reference image — visible to every investigator.
+  if (decision === "approved") {
+    const { data: sub } = await supabase.from("submissions").select("vehicle_id").eq("id", id).single();
+    const { data: img } = await supabase
+      .from("submission_images")
+      .select("image_path")
+      .eq("submission_id", id)
+      .limit(1)
+      .maybeSingle();
+    if (sub?.vehicle_id && img?.image_path) {
+      await supabase
+        .from("vehicles")
+        .update({ image_path: img.image_path, updated_at: new Date().toISOString() })
+        .eq("id", sub.vehicle_id);
+      revalidatePath("/search");
+      revalidatePath(`/vehicles/${sub.vehicle_id}`);
+      revalidatePath("/admin/vehicles");
+    }
+  }
+
   await supabase.from("audit_logs").insert({ actor: user.id, action: `submission_${decision}`, target: id });
 
   revalidatePath("/admin/submissions");

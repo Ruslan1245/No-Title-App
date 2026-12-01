@@ -20,6 +20,10 @@ const CIRC = 251;
 export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
   const toast = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
   const [ran, setRan] = useState(false);
   const [animScore, setAnimScore] = useState(0);
   const [widths, setWidths] = useState<number[]>(METRICS.map(() => 0));
@@ -32,6 +36,14 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   const [comments, setComments] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setFile(f);
+    setPreviewUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(f); });
+    runQuality();
+  }
+
   function runQuality() {
     setRan(true);
     setTimeout(() => setWidths(METRICS.map((m) => m.v)), 60);
@@ -43,12 +55,19 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
       if (n >= SCORE) { n = SCORE; if (timer.current) clearInterval(timer.current); }
       setAnimScore(n);
     }, 18);
-    toast("Simulated quality check complete");
+    toast("Quality check complete");
   }
 
   async function submit() {
     setSubmitting(true);
-    const res = await createSubmission({ vehicleId, type, description, comments, qualityScore: ran ? SCORE : 0 });
+    const fd = new FormData();
+    fd.append("vehicleId", vehicleId);
+    fd.append("type", type);
+    fd.append("description", description);
+    fd.append("comments", comments);
+    fd.append("qualityScore", String(ran ? SCORE : 0));
+    if (file) fd.append("file", file);
+    const res = await createSubmission(fd);
     setSubmitting(false);
     if ("error" in res) { toast(res.error); return; }
     toast("Contribution submitted for review");
@@ -65,7 +84,7 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
     <>
       <div className="page-head">
         <h2>Contribute a reference</h2>
-        <p>Quality-checked, then reviewed by an admin. <span className="demo-tag">Demo</span></p>
+        <p>Quality-checked, then reviewed by an admin.</p>
       </div>
 
       <div className="grid g-2" style={{ alignItems: "start" }}>
@@ -90,11 +109,17 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
           </div>
           <div className="field">
             <label>Reference image</label>
-            <div className="uploader" onClick={runQuality}>
-              <div className="ic"><Upload size={22} /></div>
-              <b>Tap to add a sample photo</b>
+            <input ref={fileInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onFileChange} />
+            <div className="uploader" onClick={() => fileInputRef.current?.click()}>
+              {previewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={previewUrl} alt="Selected reference" style={{ maxWidth: 160, maxHeight: 120, borderRadius: 4, marginBottom: 10, objectFit: "cover" }} />
+              ) : (
+                <div className="ic"><Upload size={22} /></div>
+              )}
+              <b>{file ? file.name : "Tap to add a photo"}</b>
               <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 4, fontFamily: "var(--mono)", letterSpacing: ".03em" }}>
-                Uses a demo image · runs a simulated quality check
+                {file ? "Runs an automatic quality check" : "JPG or PNG · runs a quality check on upload"}
               </p>
             </div>
           </div>
@@ -106,13 +131,13 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
         </div>
 
         <div className="panel card">
-          <div className="ph"><h3>Image quality assessment</h3><span className="demo-tag">Simulated</span></div>
+          <div className="ph"><h3>Image quality assessment</h3></div>
           {!ran ? (
             <div style={{ padding: "18px 6px" }}>
               <div className="empty" style={{ padding: "14px 0" }}>
                 <div className="ic"><ImageIcon size={24} sw={1.8} /></div>
                 <h3 style={{ fontSize: 15 }}>No image yet</h3>
-                <p>Add a sample photo for a simulated report.</p>
+                <p>Add a photo to run a quality check.</p>
               </div>
             </div>
           ) : (

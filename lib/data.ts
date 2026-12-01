@@ -3,6 +3,7 @@
    database is connected. All functions are safe to call from Server Components. */
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { VEHICLES, findVehicle, MYSUBS, type Vehicle } from "@/lib/demo-data";
 
@@ -10,7 +11,20 @@ export type { Vehicle };
 
 export type VehicleFilter = { make?: string; model?: string; year?: string | number };
 
-function updatedLabel(iso?: string | null): string {
+export const VEHICLE_IMAGE_BUCKET = "vehicle-images";
+
+export async function getVehicleImageUrl(path?: string | null): Promise<string | undefined> {
+  if (!path) return undefined;
+  try {
+    const admin = createAdminClient();
+    const { data } = await admin.storage.from(VEHICLE_IMAGE_BUCKET).createSignedUrl(path, 3600);
+    return data?.signedUrl;
+  } catch {
+    return undefined;
+  }
+}
+
+export function updatedLabel(iso?: string | null): string {
   if (!iso) return "Recently";
   const then = new Date(iso).getTime();
   const days = Math.floor((Date.now() - then) / 86_400_000);
@@ -50,7 +64,7 @@ export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]
         .in("vehicle_id", ids);
       (refs || []).forEach((r) => { counts[r.vehicle_id] = (counts[r.vehicle_id] || 0) + 1; });
     }
-    return data.map((r) => ({
+    return Promise.all(data.map(async (r) => ({
       id: r.id,
       make: r.make,
       model: r.model,
@@ -59,7 +73,8 @@ export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]
       refs: counts[r.id] || 0,
       updated: updatedLabel(r.updated_at),
       status: r.status === "published" ? "Published" : "Draft",
-    }));
+      imageUrl: await getVehicleImageUrl(r.image_path),
+    })));
   } catch {
     return VEHICLES;
   }
@@ -98,6 +113,7 @@ export async function getVehicleWithRefs(
       body: r.body_style || "—", refs: (refs || []).length,
       updated: updatedLabel(r.updated_at),
       status: r.status === "published" ? "Published" : "Draft",
+      imageUrl: await getVehicleImageUrl(r.image_path),
     };
     return {
       vehicle,

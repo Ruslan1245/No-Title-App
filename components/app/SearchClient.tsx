@@ -9,7 +9,12 @@ function VehicleCard({ v }: { v: Vehicle }) {
     <Link href={`/vehicles/${v.id}`} className="card veh-card">
       <div className="veh-thumb">
         <span className="yr mono">{v.year}</span>
-        <CarIcon />
+        {v.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={v.imageUrl} alt={`${v.make} ${v.model}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        ) : (
+          <CarIcon />
+        )}
         <span className="cnt chip chip-info">{v.refs} refs</span>
       </div>
       <div className="veh-body">

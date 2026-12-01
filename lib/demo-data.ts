@@ -5,7 +5,7 @@
 
 export type Vehicle = {
   id: string; make: string; model: string; year: number; body: string;
-  refs: number; updated: string; status: "Published" | "Draft";
+  refs: number; updated: string; status: "Published" | "Draft"; imageUrl?: string;
 };
 
 export const MODELS: Record<string, string[]> = {

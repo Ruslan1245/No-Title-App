@@ -18,8 +18,15 @@ export default async function VehicleDetail({ params }: { params: { id: string }
 
       <div className="dossier-top">
         <div className="dossier-img">
-          <CarIcon />
-          <div className="wm">DEMO · SIMULATED</div>
+          {v.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={v.imageUrl} alt={`${v.make} ${v.model}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            <>
+              <CarIcon />
+              <div className="wm">NO PHOTO YET</div>
+            </>
+          )}
         </div>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

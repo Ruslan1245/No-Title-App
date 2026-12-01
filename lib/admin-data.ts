@@ -2,7 +2,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { USERS as DEMO_USERS, VERIF as DEMO_VERIF, MOD as DEMO_MOD } from "@/lib/demo-data";
+import { updatedLabel, getVehicleImageUrl } from "@/lib/data";
+import { USERS as DEMO_USERS, VERIF as DEMO_VERIF, MOD as DEMO_MOD, VEHICLES as DEMO_VEHICLES, type Vehicle } from "@/lib/demo-data";
 
 export type AdminUserRow = {
   id: string;
@@ -174,4 +175,34 @@ export async function getAdminCounts(): Promise<AdminCounts> {
     supabase.from("verification_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "under_review"]),
   ]);
   return { submissions: submissions || 0, verifications: verifications || 0 };
+}
+
+// Unlike lib/data.ts's getVehicles() (which only returns published records for
+// the investigator-facing search), admins need to see drafts too.
+export async function getAdminVehicles(): Promise<Vehicle[]> {
+  if (!isSupabaseConfigured()) return DEMO_VEHICLES;
+  if (!(await isCallerAdmin())) return [];
+
+  const supabase = createClient();
+  const { data, error } = await supabase.from("vehicles").select("*").order("make").order("model");
+  if (error || !data) return [];
+
+  const ids = data.map((v) => v.id);
+  const counts: Record<string, number> = {};
+  if (ids.length) {
+    const { data: refs } = await supabase.from("vehicle_references").select("vehicle_id").in("vehicle_id", ids);
+    (refs || []).forEach((r) => { counts[r.vehicle_id] = (counts[r.vehicle_id] || 0) + 1; });
+  }
+
+  return Promise.all(data.map(async (r) => ({
+    id: r.id,
+    make: r.make,
+    model: r.model,
+    year: r.year,
+    body: r.body_style || "—",
+    refs: counts[r.id] || 0,
+    updated: updatedLabel(r.updated_at),
+    status: r.status === "published" ? "Published" : "Draft",
+    imageUrl: await getVehicleImageUrl(r.image_path),
+  })));
 }
