@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Upload, ImageIcon, Info } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/Toast";
+import { createSubmission } from "@/lib/actions/contribute";
 import type { Vehicle } from "@/lib/demo-data";
 
 type Metric = { n: string; v: number; c: "ok" | "warn" | "bad"; d: string };
@@ -25,6 +26,12 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   const [offset, setOffset] = useState(CIRC);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const [vehicleId, setVehicleId] = useState(vehicles[0]?.id || "");
+  const [type, setType] = useState("New reference image");
+  const [description, setDescription] = useState("Clear reference photo, good lighting, taken at a licensed dealership.");
+  const [comments, setComments] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
   function runQuality() {
     setRan(true);
     setTimeout(() => setWidths(METRICS.map((m) => m.v)), 60);
@@ -39,7 +46,11 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
     toast("Simulated quality check complete");
   }
 
-  function submit() {
+  async function submit() {
+    setSubmitting(true);
+    const res = await createSubmission({ vehicleId, type, description, comments, qualityScore: ran ? SCORE : 0 });
+    setSubmitting(false);
+    if ("error" in res) { toast(res.error); return; }
     toast("Contribution submitted for review");
     router.push("/submissions");
   }
@@ -61,13 +72,13 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
         <div className="panel card">
           <div className="field">
             <label>Vehicle</label>
-            <select className="select">
-              {vehicles.map((v) => <option key={v.id}>{v.make} {v.model} {v.year}</option>)}
+            <select className="select" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+              {vehicles.map((v) => <option key={v.id} value={v.id}>{v.make} {v.model} {v.year}</option>)}
             </select>
           </div>
           <div className="field">
             <label>Contribution type</label>
-            <select className="select">
+            <select className="select" value={type} onChange={(e) => setType(e.target.value)}>
               <option>New reference image</option>
               <option>Updated reference image</option>
               <option>Correction to existing record</option>
@@ -75,7 +86,7 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
           </div>
           <div className="field">
             <label>Description</label>
-            <textarea className="input" rows={3} defaultValue="Clear reference photo, good lighting, taken at a licensed dealership." />
+            <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="field">
             <label>Reference image</label>
@@ -89,9 +100,9 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
           </div>
           <div className="field">
             <label>Additional comments</label>
-            <textarea className="input" rows={2} placeholder="Anything the reviewer should know." />
+            <textarea className="input" rows={2} placeholder="Anything the reviewer should know." value={comments} onChange={(e) => setComments(e.target.value)} />
           </div>
-          <button className="btn btn-primary btn-block" onClick={submit}>Submit for review →</button>
+          <button className="btn btn-primary btn-block" onClick={submit} disabled={submitting}>Submit for review →</button>
         </div>
 
         <div className="panel card">

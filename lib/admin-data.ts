@@ -1,0 +1,175 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { USERS as DEMO_USERS, VERIF as DEMO_VERIF, MOD as DEMO_MOD } from "@/lib/demo-data";
+
+export type AdminUserRow = {
+  id: string;
+  name: string;
+  email: string;
+  agency: string;
+  registered: string;
+  verification: string;
+  membership: string;
+};
+
+export type AdminVerifRow = {
+  requestId: string;
+  userId: string;
+  name: string;
+  agency: string;
+  applied: string;
+  status: string;
+};
+
+async function isCallerAdmin() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return false;
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  return profile?.role === "admin";
+}
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+const VF_LABEL: Record<string, string> = {
+  approved: "Verified",
+  pending: "Pending",
+  under_review: "Pending",
+  rejected: "Rejected",
+  reverify: "Suspended",
+};
+
+type MembershipRow = { plan: string | null; status: string | null };
+function oneOrFirst<T>(v: T | T[] | null | undefined): T | undefined {
+  return Array.isArray(v) ? v[0] : v ?? undefined;
+}
+
+export async function getAdminUsers(): Promise<AdminUserRow[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_USERS.map((u, i) => ({
+      id: String(i), name: u.n, email: u.e, agency: u.ag,
+      registered: u.d, verification: u.vf, membership: u.mb,
+    }));
+  }
+  if (!(await isCallerAdmin())) return [];
+
+  const supabase = createClient();
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, first_name, last_name, agency_name, verification_status, created_at, memberships(plan, status)")
+    .order("created_at", { ascending: false });
+  if (!profiles) return [];
+
+  const admin = createAdminClient();
+  const { data: authData } = await admin.auth.admin.listUsers({ perPage: 200 });
+  const emailById = new Map((authData?.users || []).map((u) => [u.id, u.email || "—"]));
+
+  return profiles.map((p) => {
+    const m = oneOrFirst<MembershipRow>(p.memberships as unknown as MembershipRow | MembershipRow[]);
+    return {
+      id: p.id,
+      name: `${p.first_name || ""} ${p.last_name || ""}`.trim() || "—",
+      email: emailById.get(p.id) || "—",
+      agency: p.agency_name || "—",
+      registered: fmtDate(p.created_at),
+      verification: VF_LABEL[p.verification_status] || p.verification_status,
+      membership: m?.status === "active" ? (m.plan === "annual" ? "Annual" : "Monthly") : "—",
+    };
+  });
+}
+
+export async function getAdminVerifications(): Promise<AdminVerifRow[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_VERIF.map((v, i) => ({
+      requestId: String(i), userId: String(i), name: v.n, agency: v.ag, applied: v.d, status: v.s,
+    }));
+  }
+  if (!(await isCallerAdmin())) return [];
+
+  const supabase = createClient();
+  const { data } = await supabase
+    .from("verification_requests")
+    .select("id, user_id, organization, status, applied_at, profiles(first_name, last_name, agency_name)")
+    .in("status", ["pending", "under_review"])
+    .order("applied_at", { ascending: false });
+  if (!data) return [];
+
+  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
+
+  return data.map((r) => {
+    const p = oneOrFirst<ProfileRow>(r.profiles as unknown as ProfileRow | ProfileRow[]);
+    const name = p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() : "";
+    return {
+      requestId: r.id,
+      userId: r.user_id,
+      name: name || "—",
+      agency: r.organization || p?.agency_name || "—",
+      applied: fmtDate(r.applied_at),
+      status: r.status === "under_review" ? "Under review" : "Pending",
+    };
+  });
+}
+
+export type AdminSubmissionRow = {
+  id: string;
+  vehicleLabel: string;
+  userName: string;
+  agency: string;
+  date: string;
+  quality: number | null;
+  status: string;
+};
+
+export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_MOD.map((m, i) => ({
+      id: String(i), vehicleLabel: m.v, userName: m.u, agency: m.ag, date: m.d, quality: m.q, status: m.s,
+    }));
+  }
+  if (!(await isCallerAdmin())) return [];
+
+  const supabase = createClient();
+  const { data } = await supabase
+    .from("submissions")
+    .select("id, status, quality_score, created_at, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
+    .eq("status", "pending_review")
+    .order("created_at", { ascending: false });
+  if (!data) return [];
+
+  type VehicleRow = { make: string; model: string; year: number };
+  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
+
+  return data.map((r) => {
+    const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
+    const p = oneOrFirst<ProfileRow>(r.profiles as unknown as ProfileRow | ProfileRow[]);
+    return {
+      id: r.id,
+      vehicleLabel: v ? `${v.make} ${v.model} ${v.year}` : "—",
+      userName: p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() || "—" : "—",
+      agency: p?.agency_name || "—",
+      date: fmtDate(r.created_at),
+      quality: r.quality_score,
+      status: "Pending",
+    };
+  });
+}
+
+export type AdminCounts = { submissions: number; verifications: number };
+
+export async function getAdminCounts(): Promise<AdminCounts> {
+  if (!isSupabaseConfigured()) {
+    return { submissions: DEMO_MOD.length, verifications: DEMO_VERIF.length };
+  }
+  if (!(await isCallerAdmin())) return { submissions: 0, verifications: 0 };
+
+  const supabase = createClient();
+  const [{ count: submissions }, { count: verifications }] = await Promise.all([
+    supabase.from("submissions").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
+    supabase.from("verification_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "under_review"]),
+  ]);
+  return { submissions: submissions || 0, verifications: verifications || 0 };
+}

@@ -1,6 +1,9 @@
 import { UsersClient } from "@/components/admin/UsersClient";
-import { USERS } from "@/lib/demo-data";
+import { getAdminUsers } from "@/lib/admin-data";
 
-export default function AdminUsersPage() {
-  return <UsersClient users={USERS} />;
+export const dynamic = "force-dynamic";
+
+export default async function AdminUsersPage() {
+  const users = await getAdminUsers();
+  return <UsersClient users={users} />;
 }

@@ -44,20 +44,24 @@ const INV_TITLES: [string, [string, string]][] = [
   ["/account", ["Account & security", "Profile & sessions"]],
 ];
 
-const ADM_NAV: NavGroup[] = [
-  { group: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: Grid }] },
-  { group: "Manage", items: [
-    { href: "/admin/users", label: "Users", icon: Users },
-    { href: "/admin/vehicles", label: "Vehicles", icon: Truck },
-    { href: "/admin/submissions", label: "Submissions", icon: ClipboardCheck, badge: 7 },
-    { href: "/admin/verification", label: "Verification", icon: Shield, badge: 5 },
-    { href: "/admin/subscriptions", label: "Subscriptions", icon: Card },
-  ]},
-  { group: "System", items: [
-    { href: "/admin/security", label: "Security & activity", icon: ShieldCheck },
-    { href: "/admin/settings", label: "Settings", icon: Gear },
-  ]},
-];
+export type AdminNavCounts = { submissions: number; verifications: number };
+
+function buildAdmNav(counts?: AdminNavCounts): NavGroup[] {
+  return [
+    { group: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: Grid }] },
+    { group: "Manage", items: [
+      { href: "/admin/users", label: "Users", icon: Users },
+      { href: "/admin/vehicles", label: "Vehicles", icon: Truck },
+      { href: "/admin/submissions", label: "Submissions", icon: ClipboardCheck, badge: counts?.submissions },
+      { href: "/admin/verification", label: "Verification", icon: Shield, badge: counts?.verifications },
+      { href: "/admin/subscriptions", label: "Subscriptions", icon: Card },
+    ]},
+    { group: "System", items: [
+      { href: "/admin/security", label: "Security & activity", icon: ShieldCheck },
+      { href: "/admin/settings", label: "Settings", icon: Gear },
+    ]},
+  ];
+}
 const ADM_TITLES: [string, [string, string]][] = [
   ["/admin/users", ["Users", "Manage accounts"]],
   ["/admin/vehicles", ["Vehicles", "Manage records"]],
@@ -101,10 +105,10 @@ function TopbarBell() {
   );
 }
 
-function Shell({ variant, user, children }: { variant: "inv" | "admin"; user: ShellUser; children: React.ReactNode }) {
+function Shell({ variant, user, adminCounts, children }: { variant: "inv" | "admin"; user: ShellUser; adminCounts?: AdminNavCounts; children: React.ReactNode }) {
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
-  const nav = variant === "inv" ? INV_NAV : ADM_NAV;
+  const nav = variant === "inv" ? INV_NAV : buildAdmNav(adminCounts);
   const titles = variant === "inv" ? INV_TITLES : ADM_TITLES;
   const brandSmall = variant === "inv" ? "Investigator Portal" : "Admin Console";
   const [title, sub] = titleFor(pathname, titles);
@@ -189,7 +193,7 @@ function Shell({ variant, user, children }: { variant: "inv" | "admin"; user: Sh
   );
 }
 
-export function AppShell(props: { variant: "inv" | "admin"; user: ShellUser; children: React.ReactNode }) {
+export function AppShell(props: { variant: "inv" | "admin"; user: ShellUser; adminCounts?: AdminNavCounts; children: React.ReactNode }) {
   return (
     <ToastProvider>
       <Shell {...props} />

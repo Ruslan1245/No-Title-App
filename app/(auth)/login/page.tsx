@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AuthShell } from "@/components/site/AuthShell";
 import { loginAction } from "@/lib/actions/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 export default function Login({ searchParams }: { searchParams: { error?: string } }) {
   const live = isSupabaseConfigured();
@@ -12,7 +13,7 @@ export default function Login({ searchParams }: { searchParams: { error?: string
       {searchParams.error ? <div className="form-error">{searchParams.error}</div> : null}
       <form action={loginAction}>
         <div className="mb-4"><label className="flabel">Email</label><input className="input" name="email" type="email" required defaultValue={live ? "" : "investigator@demo.gov"} /></div>
-        <div className="mb-6"><label className="flabel">Password</label><input className="input" name="password" type="password" required defaultValue={live ? "" : "demo-password"} /></div>
+        <div className="mb-6"><label className="flabel">Password</label><PasswordInput name="password" required defaultValue={live ? "" : "demo-password"} /></div>
         <button type="submit" className="btn btn-primary btn-block">Sign in</button>
       </form>
       <p className="text-center text-[13.5px] text-muted mt-[22px]">New investigator? <Link href="/register" className="text-tan font-semibold">Request access</Link></p>

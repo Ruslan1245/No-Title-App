@@ -1,24 +1,46 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search, Eye, Check, Ban } from "@/components/ui/icons";
 import { DemoButton } from "@/components/app/DemoButton";
 import { StatusChip } from "@/components/ui/StatusChip";
-import type { USERS as UsersType } from "@/lib/demo-data";
+import { useToast } from "@/components/ui/Toast";
+import { approveUser, suspendUser } from "@/lib/actions/admin";
+import type { AdminUserRow } from "@/lib/admin-data";
 
 function initialsOf(name: string) {
-  return name.split(" ").map((p) => p[0]).join("");
+  return name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 }
 
-export function UsersClient({ users }: { users: typeof UsersType }) {
+export function UsersClient({ users }: { users: AdminUserRow[] }) {
+  const router = useRouter();
+  const toast = useToast();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
     return users.filter(
-      (u) => (!needle || (u.n + u.e + u.ag).toLowerCase().includes(needle)) && (!status || u.vf === status)
+      (u) => (!needle || (u.name + u.email + u.agency).toLowerCase().includes(needle)) && (!status || u.verification === status)
     );
   }, [users, q, status]);
+
+  async function handleApprove(id: string) {
+    setBusyId(id);
+    const res = await approveUser(id);
+    setBusyId(null);
+    if ("error" in res) toast(res.error);
+    else { toast("User approved"); router.refresh(); }
+  }
+
+  async function handleSuspend(id: string) {
+    setBusyId(id);
+    const res = await suspendUser(id);
+    setBusyId(null);
+    if ("error" in res) toast(res.error);
+    else { toast("User suspended"); router.refresh(); }
+  }
 
   return (
     <>
@@ -51,28 +73,28 @@ export function UsersClient({ users }: { users: typeof UsersType }) {
             {rows.length === 0 ? (
               <tr><td colSpan={6} style={{ textAlign: "center", color: "var(--muted)", padding: 34 }}>No users match your filters.</td></tr>
             ) : rows.map((u) => (
-              <tr key={u.e}>
+              <tr key={u.id}>
                 <td>
                   <div className="cell-user">
-                    <div className="avatar">{initialsOf(u.n)}</div>
-                    <div><b>{u.n}</b><span>{u.e}</span></div>
+                    <div className="avatar">{initialsOf(u.name)}</div>
+                    <div><b>{u.name}</b><span>{u.email}</span></div>
                   </div>
                 </td>
-                <td>{u.ag}</td>
-                <td className="mono">{u.d}</td>
-                <td><StatusChip value={u.vf} /></td>
-                <td>{u.mb === "—" ? <span style={{ color: "var(--muted-2)" }}>—</span> : <span className="chip chip-neutral">{u.mb}</span>}</td>
+                <td>{u.agency}</td>
+                <td className="mono">{u.registered}</td>
+                <td><StatusChip value={u.verification} /></td>
+                <td>{u.membership === "—" ? <span style={{ color: "var(--muted-2)" }}>—</span> : <span className="chip chip-neutral">{u.membership}</span>}</td>
                 <td>
                   <div className="t-actions">
-                    <DemoButton msg={`Demo — view ${u.n}`} title="View" className="">
+                    <DemoButton msg={`Demo — view ${u.name}`} title="View" className="">
                       <Eye size={14} />
                     </DemoButton>
-                    <DemoButton msg="Demo — approved" title="Approve" className="">
+                    <button title="Approve" className="" onClick={() => handleApprove(u.id)} disabled={busyId === u.id}>
                       <Check size={14} sw={2.2} />
-                    </DemoButton>
-                    <DemoButton msg="Demo — suspended" title="Suspend" className="">
+                    </button>
+                    <button title="Suspend" className="" onClick={() => handleSuspend(u.id)} disabled={busyId === u.id}>
                       <Ban size={14} />
-                    </DemoButton>
+                    </button>
                   </div>
                 </td>
               </tr>

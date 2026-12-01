@@ -4,7 +4,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { VEHICLES, findVehicle, type Vehicle } from "@/lib/demo-data";
+import { VEHICLES, findVehicle, MYSUBS, type Vehicle } from "@/lib/demo-data";
 
 export type { Vehicle };
 
@@ -109,5 +109,51 @@ export async function getVehicleWithRefs(
     };
   } catch {
     return null;
+  }
+}
+
+export type MySubmission = { id: string; title: string; vehicle: string; date: string; status: string; feedback: string };
+
+const SUB_STATUS_LABEL: Record<string, string> = {
+  pending_review: "Pending review",
+  approved: "Approved",
+  rejected: "Rejected",
+  changes_requested: "Changes requested",
+  draft: "Draft",
+};
+
+export async function getMySubmissions(): Promise<MySubmission[]> {
+  if (!isSupabaseConfigured()) {
+    return MYSUBS.map((s, i) => ({ id: String(i), title: s.t, vehicle: s.v, date: s.d, status: s.s, feedback: s.fb }));
+  }
+
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return [];
+
+    const { data, error } = await supabase
+      .from("submissions")
+      .select("id, title, type, status, reviewer_feedback, created_at, vehicles(make, model, year)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    if (error || !data) return [];
+
+    type VehicleRow = { make: string; model: string; year: number };
+    const oneOrFirst = <T,>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
+
+    return data.map((r) => {
+      const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
+      return {
+        id: r.id,
+        title: r.title || r.type || "Submission",
+        vehicle: v ? `${v.make} ${v.model} ${v.year}` : "—",
+        date: new Date(r.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+        status: SUB_STATUS_LABEL[r.status] || r.status,
+        feedback: r.reviewer_feedback || "—",
+      };
+    });
+  } catch {
+    return [];
   }
 }

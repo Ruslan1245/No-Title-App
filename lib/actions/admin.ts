@@ -1,0 +1,111 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+export type ActionResult = { ok: true } | { error: string };
+
+async function requireAdmin() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { supabase, user: null, isAdmin: false as const };
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  return { supabase, user, isAdmin: profile?.role === "admin" };
+}
+
+export async function approveUser(userId: string): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { error: "Connect a database first." };
+  const { supabase, user, isAdmin } = await requireAdmin();
+  if (!isAdmin || !user) return { error: "Admin access required." };
+
+  const now = new Date().toISOString();
+  const { error: profErr } = await supabase
+    .from("profiles")
+    .update({ verification_status: "approved", verified_at: now })
+    .eq("id", userId);
+  if (profErr) return { error: profErr.message };
+
+  await supabase
+    .from("verification_requests")
+    .update({ status: "approved", decided_at: now, decided_by: user.id })
+    .eq("user_id", userId)
+    .in("status", ["pending", "under_review"]);
+
+  // Unblocks testing until Stripe billing (real membership purchase) is wired —
+  // without this an approved investigator would still see zero search results.
+  await supabase.from("memberships").upsert({
+    user_id: userId,
+    plan: "monthly",
+    status: "active",
+    current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  });
+
+  await supabase.from("audit_logs").insert({ actor: user.id, action: "verification_approved", target: userId });
+
+  revalidatePath("/admin/verification");
+  revalidatePath("/admin/users");
+  return { ok: true };
+}
+
+export async function rejectUser(userId: string): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { error: "Connect a database first." };
+  const { supabase, user, isAdmin } = await requireAdmin();
+  if (!isAdmin || !user) return { error: "Admin access required." };
+
+  const now = new Date().toISOString();
+  const { error: profErr } = await supabase
+    .from("profiles")
+    .update({ verification_status: "rejected" })
+    .eq("id", userId);
+  if (profErr) return { error: profErr.message };
+
+  await supabase
+    .from("verification_requests")
+    .update({ status: "rejected", decided_at: now, decided_by: user.id })
+    .eq("user_id", userId)
+    .in("status", ["pending", "under_review"]);
+
+  await supabase.from("audit_logs").insert({ actor: user.id, action: "verification_rejected", target: userId });
+
+  revalidatePath("/admin/verification");
+  revalidatePath("/admin/users");
+  return { ok: true };
+}
+
+export async function moderateSubmission(
+  id: string,
+  decision: "approved" | "rejected" | "changes_requested"
+): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { error: "Connect a database first." };
+  const { supabase, user, isAdmin } = await requireAdmin();
+  if (!isAdmin || !user) return { error: "Admin access required." };
+
+  const { error } = await supabase.from("submissions").update({ status: decision }).eq("id", id);
+  if (error) return { error: error.message };
+
+  await supabase.from("audit_logs").insert({ actor: user.id, action: `submission_${decision}`, target: id });
+
+  revalidatePath("/admin/submissions");
+  return { ok: true };
+}
+
+export async function suspendUser(userId: string): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { error: "Connect a database first." };
+  const { supabase, user, isAdmin } = await requireAdmin();
+  if (!isAdmin || !user) return { error: "Admin access required." };
+
+  // No dedicated "suspended" status exists yet — reusing 'reverify' blocks
+  // portal access (middleware requires verification_status='approved') while
+  // the membership is cancelled, without destroying the account.
+  const { error: profErr } = await supabase
+    .from("profiles")
+    .update({ verification_status: "reverify" })
+    .eq("id", userId);
+  if (profErr) return { error: profErr.message };
+
+  await supabase.from("memberships").update({ status: "canceled" }).eq("user_id", userId);
+  await supabase.from("audit_logs").insert({ actor: user.id, action: "user_suspended", target: userId });
+
+  revalidatePath("/admin/users");
+  return { ok: true };
+}

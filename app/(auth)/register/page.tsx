@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AuthShell } from "@/components/site/AuthShell";
 import { registerAction } from "@/lib/actions/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 export default function Register({ searchParams }: { searchParams: { error?: string } }) {
   const live = isSupabaseConfigured();
@@ -16,7 +17,7 @@ export default function Register({ searchParams }: { searchParams: { error?: str
           <div><label className="flabel">Last name</label><input className="input" name="lastName" defaultValue={live ? "" : "Reyes"} /></div>
         </div>
         <div className="mb-4"><label className="flabel">Agency email</label><input className="input" name="email" type="email" required defaultValue={live ? "" : "j.reyes@agency.gov"} /></div>
-        <div className="mb-4"><label className="flabel">Password</label><input className="input" name="password" type="password" required minLength={8} defaultValue={live ? "" : "demo-password"} /></div>
+        <div className="mb-4"><label className="flabel">Password</label><PasswordInput name="password" required minLength={8} defaultValue={live ? "" : "demo-password"} /></div>
         <div className="mb-4"><label className="flabel">Agency or organization</label><input className="input" name="agencyName" defaultValue={live ? "" : "Metro Auto Theft Unit"} /></div>
         <div className="mb-6">
           <label className="flabel">Professional role</label>
