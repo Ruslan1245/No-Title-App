@@ -220,3 +220,73 @@ export async function getAdminVehicles(): Promise<Vehicle[]> {
     imageUrl: await getVehicleImageUrl(r.image_path),
   })));
 }
+
+export type AdminSubmissionDetail = {
+  id: string;
+  vehicleLabel: string;
+  userName: string;
+  agency: string;
+  date: string;
+  type: string;
+  description: string;
+  comments: string;
+  quality: number | null;
+  status: string;
+  imageUrl?: string;
+};
+
+const SUB_STATUS_LABEL: Record<string, string> = {
+  pending_review: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  changes_requested: "Changes requested",
+  draft: "Draft",
+};
+
+export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmissionDetail | null> {
+  if (!isSupabaseConfigured()) {
+    const idx = Number(id);
+    const m = DEMO_MOD[idx];
+    if (!m) return null;
+    return {
+      id, vehicleLabel: m.v, userName: m.u, agency: m.ag, date: m.d,
+      type: "New reference image", description: "Demonstration submission — no live data connected.",
+      comments: "", quality: m.q, status: m.s,
+    };
+  }
+  if (!(await isCallerAdmin())) return null;
+
+  const supabase = createClient();
+  const { data: r, error } = await supabase
+    .from("submissions")
+    .select("id, type, description, comments, status, quality_score, created_at, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
+    .eq("id", id)
+    .single();
+  if (error || !r) return null;
+
+  const { data: img } = await supabase
+    .from("submission_images")
+    .select("image_path")
+    .eq("submission_id", id)
+    .limit(1)
+    .maybeSingle();
+
+  type VehicleRow = { make: string; model: string; year: number };
+  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
+  const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
+  const p = oneOrFirst<ProfileRow>(r.profiles as unknown as ProfileRow | ProfileRow[]);
+
+  return {
+    id: r.id,
+    vehicleLabel: v ? `${v.make} ${v.model} ${v.year}` : "—",
+    userName: p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() || "—" : "—",
+    agency: p?.agency_name || "—",
+    date: fmtDate(r.created_at),
+    type: r.type || "—",
+    description: r.description || "",
+    comments: r.comments || "",
+    quality: r.quality_score,
+    status: SUB_STATUS_LABEL[r.status] || r.status,
+    imageUrl: await getVehicleImageUrl(img?.image_path),
+  };
+}
