@@ -9,7 +9,7 @@ data with zero code changes.
 ## Stack
 Next.js 14 (App Router) · React · TypeScript · Tailwind · Supabase (Postgres/Auth/RLS) ·
 PWA-ready manifest · Vercel hosting.
-
+ 
 ## Quick start
 ```bash
 npm install
