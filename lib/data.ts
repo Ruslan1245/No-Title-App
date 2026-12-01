@@ -138,6 +138,25 @@ const SUB_STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
 };
 
+export async function getMyActiveSubmissionsCount(): Promise<number> {
+  if (!isSupabaseConfigured()) {
+    return MYSUBS.filter((s) => s.s === "Pending review" || s.s === "Changes requested").length;
+  }
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return 0;
+    const { count } = await supabase
+      .from("submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .in("status", ["pending_review", "changes_requested"]);
+    return count || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function getMySubmissions(): Promise<MySubmission[]> {
   if (!isSupabaseConfigured()) {
     return MYSUBS.map((s, i) => ({ id: String(i), title: s.t, vehicle: s.v, date: s.d, status: s.s, feedback: s.fb }));

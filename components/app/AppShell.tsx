@@ -15,18 +15,22 @@ type NavItem = { href: string; label: string; icon: IconC; badge?: number };
 type NavGroup = { group: string; items: NavItem[] };
 export type ShellUser = { name: string; org: string; initials: string };
 
-const INV_NAV: NavGroup[] = [
-  { group: "Investigate", items: [
-    { href: "/dashboard", label: "Dashboard", icon: Grid },
-    { href: "/search", label: "Vehicle search", icon: Search },
-    { href: "/contribute", label: "Contribute", icon: Plus },
-    { href: "/submissions", label: "My submissions", icon: FileIcon },
-  ]},
-  { group: "Account", items: [
-    { href: "/membership", label: "Membership", icon: Card },
-    { href: "/account", label: "Account & security", icon: User },
-  ]},
-];
+export type InvNavCounts = { submissions: number };
+
+function buildInvNav(counts?: InvNavCounts): NavGroup[] {
+  return [
+    { group: "Investigate", items: [
+      { href: "/dashboard", label: "Dashboard", icon: Grid },
+      { href: "/search", label: "Vehicle search", icon: Search },
+      { href: "/contribute", label: "Contribute", icon: Plus },
+      { href: "/submissions", label: "My submissions", icon: FileIcon, badge: counts?.submissions },
+    ]},
+    { group: "Account", items: [
+      { href: "/membership", label: "Membership", icon: Card },
+      { href: "/account", label: "Account & security", icon: User },
+    ]},
+  ];
+}
 const INV_MOBILE: { href: string; label: string; icon: IconC }[] = [
   { href: "/dashboard", label: "Home", icon: Grid },
   { href: "/search", label: "Search", icon: Search },
@@ -105,10 +109,10 @@ function TopbarBell() {
   );
 }
 
-function Shell({ variant, user, adminCounts, children }: { variant: "inv" | "admin"; user: ShellUser; adminCounts?: AdminNavCounts; children: React.ReactNode }) {
+function Shell({ variant, user, adminCounts, invCounts, children }: { variant: "inv" | "admin"; user: ShellUser; adminCounts?: AdminNavCounts; invCounts?: InvNavCounts; children: React.ReactNode }) {
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
-  const nav = variant === "inv" ? INV_NAV : buildAdmNav(adminCounts);
+  const nav = variant === "inv" ? buildInvNav(invCounts) : buildAdmNav(adminCounts);
   const titles = variant === "inv" ? INV_TITLES : ADM_TITLES;
   const brandSmall = variant === "inv" ? "Investigator Portal" : "Admin Console";
   const [title, sub] = titleFor(pathname, titles);
@@ -193,7 +197,7 @@ function Shell({ variant, user, adminCounts, children }: { variant: "inv" | "adm
   );
 }
 
-export function AppShell(props: { variant: "inv" | "admin"; user: ShellUser; adminCounts?: AdminNavCounts; children: React.ReactNode }) {
+export function AppShell(props: { variant: "inv" | "admin"; user: ShellUser; adminCounts?: AdminNavCounts; invCounts?: InvNavCounts; children: React.ReactNode }) {
   return (
     <ToastProvider>
       <Shell {...props} />

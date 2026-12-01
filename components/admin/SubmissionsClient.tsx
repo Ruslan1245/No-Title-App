@@ -37,13 +37,17 @@ export function SubmissionsClient({ rows }: { rows: AdminSubmissionRow[] }) {
           {rows.map((m) => (
             <div className="panel card" key={m.id}>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-                <div className="veh-thumb" style={{ width: 120, aspectRatio: "4/3", border: "1px solid var(--line)", flex: "0 0 auto" }}>
-                  <CarIcon />
+                <div className="veh-thumb" style={{ width: 120, aspectRatio: "4/3", border: "1px solid var(--line)", flex: "0 0 auto", overflow: "hidden" }}>
+                  {m.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={m.imageUrl} alt={m.vehicleLabel} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <CarIcon />
+                  )}
                 </div>
                 <div style={{ flex: 1, minWidth: 180 }}>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <b style={{ fontSize: 15, color: "var(--cream)" }}>{m.vehicleLabel}</b>
-                    <span className="demo-tag">Demo img</span>
                   </div>
                   <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 4, fontFamily: "var(--mono)" }}>by {m.userName} · {m.agency} · {m.date}</p>
                   <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>

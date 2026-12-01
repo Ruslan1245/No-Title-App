@@ -125,6 +125,7 @@ export type AdminSubmissionRow = {
   date: string;
   quality: number | null;
   status: string;
+  imageUrl?: string;
 };
 
 export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
@@ -146,7 +147,19 @@ export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
   type VehicleRow = { make: string; model: string; year: number };
   type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
 
-  return data.map((r) => {
+  const ids = data.map((r) => r.id);
+  const imagePathById = new Map<string, string>();
+  if (ids.length) {
+    const { data: images } = await supabase
+      .from("submission_images")
+      .select("submission_id, image_path")
+      .in("submission_id", ids);
+    (images || []).forEach((img) => {
+      if (img.image_path && !imagePathById.has(img.submission_id)) imagePathById.set(img.submission_id, img.image_path);
+    });
+  }
+
+  return Promise.all(data.map(async (r) => {
     const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
     const p = oneOrFirst<ProfileRow>(r.profiles as unknown as ProfileRow | ProfileRow[]);
     return {
@@ -157,8 +170,9 @@ export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
       date: fmtDate(r.created_at),
       quality: r.quality_score,
       status: "Pending",
+      imageUrl: await getVehicleImageUrl(imagePathById.get(r.id)),
     };
-  });
+  }));
 }
 
 export type AdminCounts = { submissions: number; verifications: number };
