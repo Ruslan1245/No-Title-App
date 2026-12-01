@@ -1,0 +1,9 @@
+{
+  "name": "NTMC Investigator Portal",
+  "short_name": "NTMC",
+  "display": "standalone",
+  "background_color": "#0A0906",
+  "theme_color": "#0A0906",
+  "start_url": "/",
+  "icons": [{ "src": "/icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml" }]
+}

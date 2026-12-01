@@ -1,0 +1,113 @@
+/* Server-side data access. Reads from Supabase (RLS-guarded) when configured,
+   otherwise falls back to fictional demo data so the app runs before a live
+   database is connected. All functions are safe to call from Server Components. */
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { VEHICLES, findVehicle, type Vehicle } from "@/lib/demo-data";
+
+export type { Vehicle };
+
+export type VehicleFilter = { make?: string; model?: string; year?: string | number };
+
+function updatedLabel(iso?: string | null): string {
+  if (!iso) return "Recently";
+  const then = new Date(iso).getTime();
+  const days = Math.floor((Date.now() - then) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  if (days < 30) return `${Math.floor(days / 7)} week${days < 14 ? "" : "s"} ago`;
+  return `${Math.floor(days / 30)} month${days < 60 ? "" : "s"} ago`;
+}
+
+export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]> {
+  if (!isSupabaseConfigured()) {
+    return VEHICLES.filter(
+      (v) =>
+        (!filter.make || v.make === filter.make) &&
+        (!filter.model || v.model === filter.model) &&
+        (!filter.year || v.year === Number(filter.year))
+    );
+  }
+
+  try {
+    const supabase = createClient();
+    let q = supabase.from("vehicles").select("*").eq("status", "published");
+    if (filter.make) q = q.eq("make", filter.make);
+    if (filter.model) q = q.eq("model", filter.model);
+    if (filter.year) q = q.eq("year", Number(filter.year));
+    const { data, error } = await q.order("make").order("model");
+    if (error || !data) throw error;
+
+    // refs counts
+    const ids = data.map((r) => r.id);
+    const counts: Record<string, number> = {};
+    if (ids.length) {
+      const { data: refs } = await supabase
+        .from("vehicle_references")
+        .select("vehicle_id")
+        .in("vehicle_id", ids);
+      (refs || []).forEach((r) => { counts[r.vehicle_id] = (counts[r.vehicle_id] || 0) + 1; });
+    }
+    return data.map((r) => ({
+      id: r.id,
+      make: r.make,
+      model: r.model,
+      year: r.year,
+      body: r.body_style || "—",
+      refs: counts[r.id] || 0,
+      updated: updatedLabel(r.updated_at),
+      status: r.status === "published" ? "Published" : "Draft",
+    }));
+  } catch {
+    return VEHICLES;
+  }
+}
+
+export type RefPoint = { zone: string; description: string; code: string };
+
+export async function getVehicleWithRefs(
+  id: string
+): Promise<{ vehicle: Vehicle; refs: RefPoint[] } | null> {
+  if (!isSupabaseConfigured()) {
+    const v = findVehicle(id);
+    if (!v) return null;
+    const zones = ["A", "B", "C", "D", "E"].slice(0, v.refs);
+    return {
+      vehicle: v,
+      refs: zones.map((z, i) => ({
+        zone: z,
+        description: "Demonstration placeholder — no real location shown",
+        code: `REF·${z}${i + 1}`,
+      })),
+    };
+  }
+
+  try {
+    const supabase = createClient();
+    const { data: r, error } = await supabase.from("vehicles").select("*").eq("id", id).single();
+    if (error || !r) return null;
+    const { data: refs } = await supabase
+      .from("vehicle_references")
+      .select("*")
+      .eq("vehicle_id", id)
+      .order("zone_label");
+    const vehicle: Vehicle = {
+      id: r.id, make: r.make, model: r.model, year: r.year,
+      body: r.body_style || "—", refs: (refs || []).length,
+      updated: updatedLabel(r.updated_at),
+      status: r.status === "published" ? "Published" : "Draft",
+    };
+    return {
+      vehicle,
+      refs: (refs || []).map((x, i) => ({
+        zone: x.zone_label || String.fromCharCode(65 + i),
+        description: x.description || "Demonstration placeholder — no real location shown",
+        code: x.ref_code || `REF·${i + 1}`,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,147 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { Upload, ImageIcon, Info } from "@/components/ui/icons";
+import { useToast } from "@/components/ui/Toast";
+import type { Vehicle } from "@/lib/demo-data";
+
+type Metric = { n: string; v: number; c: "ok" | "warn" | "bad"; d: string };
+const METRICS: Metric[] = [
+  { n: "Resolution", v: 94, c: "ok", d: "3024 × 4032" },
+  { n: "Sharpness", v: 88, c: "ok", d: "High" },
+  { n: "Lighting", v: 82, c: "ok", d: "Even" },
+  { n: "Exposure", v: 76, c: "warn", d: "Slightly bright" },
+  { n: "Pixelation", v: 91, c: "ok", d: "Low" },
+];
+const SCORE = Math.round(METRICS.reduce((a, m) => a + m.v, 0) / METRICS.length);
+const CIRC = 251;
+
+export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [ran, setRan] = useState(false);
+  const [animScore, setAnimScore] = useState(0);
+  const [widths, setWidths] = useState<number[]>(METRICS.map(() => 0));
+  const [offset, setOffset] = useState(CIRC);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function runQuality() {
+    setRan(true);
+    setTimeout(() => setWidths(METRICS.map((m) => m.v)), 60);
+    setTimeout(() => setOffset(CIRC - (CIRC * SCORE) / 100), 80);
+    let n = 0;
+    if (timer.current) clearInterval(timer.current);
+    timer.current = setInterval(() => {
+      n += 2;
+      if (n >= SCORE) { n = SCORE; if (timer.current) clearInterval(timer.current); }
+      setAnimScore(n);
+    }, 18);
+    toast("Simulated quality check complete");
+  }
+
+  function submit() {
+    toast("Contribution submitted for review");
+    router.push("/submissions");
+  }
+
+  const verdict = SCORE >= 85
+    ? { cls: "chip-ok", label: "Great quality", stroke: "#9CC07E" }
+    : SCORE >= 70
+      ? { cls: "chip-warn", label: "Acceptable", stroke: "#E0B45E" }
+      : { cls: "chip-err", label: "Needs improvement", stroke: "#E08375" };
+
+  return (
+    <>
+      <div className="page-head">
+        <h2>Contribute a reference</h2>
+        <p>Quality-checked, then reviewed by an admin. <span className="demo-tag">Demo</span></p>
+      </div>
+
+      <div className="grid g-2" style={{ alignItems: "start" }}>
+        <div className="panel card">
+          <div className="field">
+            <label>Vehicle</label>
+            <select className="select">
+              {vehicles.map((v) => <option key={v.id}>{v.make} {v.model} {v.year}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>Contribution type</label>
+            <select className="select">
+              <option>New reference image</option>
+              <option>Updated reference image</option>
+              <option>Correction to existing record</option>
+            </select>
+          </div>
+          <div className="field">
+            <label>Description</label>
+            <textarea className="input" rows={3} defaultValue="Clear reference photo, good lighting, taken at a licensed dealership." />
+          </div>
+          <div className="field">
+            <label>Reference image</label>
+            <div className="uploader" onClick={runQuality}>
+              <div className="ic"><Upload size={22} /></div>
+              <b>Tap to add a sample photo</b>
+              <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 4, fontFamily: "var(--mono)", letterSpacing: ".03em" }}>
+                Uses a demo image · runs a simulated quality check
+              </p>
+            </div>
+          </div>
+          <div className="field">
+            <label>Additional comments</label>
+            <textarea className="input" rows={2} placeholder="Anything the reviewer should know." />
+          </div>
+          <button className="btn btn-primary btn-block" onClick={submit}>Submit for review →</button>
+        </div>
+
+        <div className="panel card">
+          <div className="ph"><h3>Image quality assessment</h3><span className="demo-tag">Simulated</span></div>
+          {!ran ? (
+            <div style={{ padding: "18px 6px" }}>
+              <div className="empty" style={{ padding: "14px 0" }}>
+                <div className="ic"><ImageIcon size={24} sw={1.8} /></div>
+                <h3 style={{ fontSize: 15 }}>No image yet</h3>
+                <p>Add a sample photo for a simulated report.</p>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="q-score">
+                <div className="ring">
+                  <svg width="92" height="92" viewBox="0 0 92 92">
+                    <circle cx="46" cy="46" r="40" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="9" />
+                    <circle
+                      cx="46" cy="46" r="40" fill="none" stroke={verdict.stroke} strokeWidth="9" strokeLinecap="round"
+                      strokeDasharray={CIRC} strokeDashoffset={offset}
+                      style={{ transition: "stroke-dashoffset 1s ease" }}
+                      transform="rotate(-90 46 46)"
+                    />
+                  </svg>
+                  <div className="lab"><b>{animScore}</b><span>score</span></div>
+                </div>
+                <div>
+                  <div className={`chip ${verdict.cls}`}><span className="dot" /> {verdict.label}</div>
+                  <p style={{ color: "var(--muted)", fontSize: 12.5, marginTop: 10 }}>
+                    Reflects image clarity only. It does not verify that the content is accurate.
+                  </p>
+                </div>
+              </div>
+              <div className="q-metrics">
+                {METRICS.map((m, i) => (
+                  <div className="q-metric" key={m.n}>
+                    <div className="mt"><b>{m.n}</b><span className="mv">{m.d} · {m.v}</span></div>
+                    <div className="bar"><i className={m.c} style={{ width: `${widths[i]}%` }} /></div>
+                  </div>
+                ))}
+              </div>
+              <div className="callout" style={{ marginTop: 16 }}>
+                <Info size={18} />
+                <div><b style={{ color: "var(--cream)" }}>Recommendation</b> — Lighting and sharpness are strong. Move slightly closer to reduce background and lift the score.</div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
