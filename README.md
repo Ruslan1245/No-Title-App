@@ -5,7 +5,7 @@ Full-stack rebuild of the NTMC investigator-portal prototype: all 20 screens por
 vehicle search. Runs in **demo mode** (fictional data, no backend required) until
 Supabase env vars are set, so it's explorable immediately and upgrades to live
 data with zero code changes.
-
+ 
 ## Stack
 Next.js 14 (App Router) · React · TypeScript · Tailwind · Supabase (Postgres/Auth/RLS) ·
 PWA-ready manifest · Vercel hosting.
