@@ -91,12 +91,14 @@ export async function getAdminVerifications(): Promise<AdminVerifRow[]> {
   if (!(await isCallerAdmin())) return [];
 
   const supabase = createClient();
-  const { data } = await supabase
+  // verification_requests has two FKs to profiles (user_id and decided_by) —
+  // the embed must be disambiguated by constraint name or PostgREST errors.
+  const { data, error } = await supabase
     .from("verification_requests")
-    .select("id, user_id, organization, status, applied_at, profiles(first_name, last_name, agency_name)")
+    .select("id, user_id, organization, status, applied_at, profiles!verification_requests_user_id_fkey(first_name, last_name, agency_name)")
     .in("status", ["pending", "under_review"])
     .order("applied_at", { ascending: false });
-  if (!data) return [];
+  if (error || !data) return [];
 
   type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
 

@@ -44,7 +44,7 @@ export function VerificationClient({ rows }: { rows: AdminVerifRow[] }) {
                 <td className="mono">{v.applied}</td>
                 <td><StatusChip value={v.status} /></td>
                 <td>
-                  <div className="t-actions">
+                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                     <button className="btn btn-primary btn-sm" onClick={() => handle("approve", v)} disabled={busyId === v.requestId}>Approve</button>
                     <button className="btn btn-danger btn-sm" onClick={() => handle("reject", v)} disabled={busyId === v.requestId}>Reject</button>
                   </div>

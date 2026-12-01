@@ -47,8 +47,10 @@ async function main() {
   // Give the trigger (handle_new_user) a moment to insert profiles/verification_requests.
   await new Promise((r) => setTimeout(r, 500));
 
+  const now = new Date().toISOString();
+
   await admin.from("profiles").update({
-    verification_status: "approved", verified_at: new Date().toISOString(),
+    verification_status: "approved", verified_at: now,
   }).eq("id", invId);
   await admin.from("memberships").upsert({
     user_id: invId, plan: "annual", status: "active",
@@ -56,8 +58,16 @@ async function main() {
   });
 
   await admin.from("profiles").update({
-    role: "admin", verification_status: "approved", verified_at: new Date().toISOString(),
+    role: "admin", verification_status: "approved", verified_at: now,
   }).eq("id", admId);
+
+  // Keep verification_requests in sync so the admin "Verification" queue
+  // (which only lists pending/under_review rows) doesn't disagree with Users.
+  for (const id of [invId, admId]) {
+    await admin.from("verification_requests")
+      .update({ status: "approved", decided_at: now, decided_by: admId })
+      .eq("user_id", id);
+  }
 
   console.log("Demo accounts ready: investigator@demo.gov / admin@demo.gov (password: demo-password)");
 }
