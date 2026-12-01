@@ -192,3 +192,70 @@ export async function getMySubmissions(): Promise<MySubmission[]> {
     return [];
   }
 }
+
+export type SubmissionDetail = {
+  id: string;
+  title: string;
+  type: string;
+  description: string;
+  comments: string;
+  vehicle: string;
+  date: string;
+  status: string;
+  feedback: string;
+  quality: number | null;
+  imageUrl?: string;
+};
+
+export async function getMySubmissionDetail(id: string): Promise<SubmissionDetail | null> {
+  if (!isSupabaseConfigured()) {
+    const idx = Number(id);
+    const s = MYSUBS[idx];
+    if (!s) return null;
+    return {
+      id, title: s.t, type: "New reference image", description: "Demonstration submission — no live data connected.",
+      comments: "", vehicle: s.v, date: s.d, status: s.s, feedback: s.fb, quality: null,
+    };
+  }
+
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data: r, error } = await supabase
+      .from("submissions")
+      .select("id, title, type, description, comments, status, reviewer_feedback, quality_score, created_at, vehicles(make, model, year)")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .single();
+    if (error || !r) return null;
+
+    const { data: img } = await supabase
+      .from("submission_images")
+      .select("image_path")
+      .eq("submission_id", id)
+      .limit(1)
+      .maybeSingle();
+
+    type VehicleRow = { make: string; model: string; year: number };
+    const oneOrFirst = <T,>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
+    const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
+
+    return {
+      id: r.id,
+      title: r.title || r.type || "Submission",
+      type: r.type || "—",
+      description: r.description || "",
+      comments: r.comments || "",
+      vehicle: v ? `${v.make} ${v.model} ${v.year}` : "—",
+      date: new Date(r.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      status: SUB_STATUS_LABEL[r.status] || r.status,
+      feedback: r.reviewer_feedback || "—",
+      quality: r.quality_score,
+      imageUrl: await getVehicleImageUrl(img?.image_path),
+    };
+  } catch {
+    return null;
+  }
+}

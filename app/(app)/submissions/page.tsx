@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getMySubmissions } from "@/lib/data";
 import { StatusChip } from "@/components/ui/StatusChip";
 
@@ -9,7 +10,7 @@ export default async function SubmissionsPage() {
     <>
       <div className="page-head">
         <h2>My submissions</h2>
-        <p>Track your contributions and reviewer feedback.</p>
+        <p>Track your contributions and reviewer feedback. Click a row to see details.</p>
       </div>
       {subs.length === 0 ? (
         <div className="empty">
@@ -24,8 +25,12 @@ export default async function SubmissionsPage() {
             </thead>
             <tbody>
               {subs.map((s) => (
-                <tr key={s.id}>
-                  <td><b style={{ color: "var(--cream)" }}>{s.title}</b></td>
+                <tr key={s.id} style={{ cursor: "pointer" }}>
+                  <td>
+                    <Link href={`/submissions/${s.id}`} style={{ color: "var(--cream)", fontWeight: 600, display: "block" }}>
+                      {s.title}
+                    </Link>
+                  </td>
                   <td>{s.vehicle}</td>
                   <td className="mono">{s.date}</td>
                   <td><StatusChip value={s.status} /></td>

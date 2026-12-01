@@ -74,13 +74,17 @@ export async function rejectUser(userId: string): Promise<ActionResult> {
 
 export async function moderateSubmission(
   id: string,
-  decision: "approved" | "rejected" | "changes_requested"
+  decision: "approved" | "rejected" | "changes_requested",
+  feedback?: string
 ): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { error: "Connect a database first." };
   const { supabase, user, isAdmin } = await requireAdmin();
   if (!isAdmin || !user) return { error: "Admin access required." };
 
-  const { error } = await supabase.from("submissions").update({ status: decision }).eq("id", id);
+  const { error } = await supabase
+    .from("submissions")
+    .update({ status: decision, reviewer_feedback: feedback || null })
+    .eq("id", id);
   if (error) return { error: error.message };
 
   // Approving a submission with an attached photo publishes it as the

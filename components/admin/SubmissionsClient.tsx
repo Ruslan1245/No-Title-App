@@ -13,8 +13,20 @@ export function SubmissionsClient({ rows }: { rows: AdminSubmissionRow[] }) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function handle(id: string, decision: "approved" | "rejected" | "changes_requested") {
+    let feedback: string | undefined;
+    if (decision === "changes_requested" || decision === "rejected") {
+      const prompt = decision === "changes_requested"
+        ? "What needs to change before this can be approved?"
+        : "Why is this submission being rejected?";
+      const input = window.prompt(prompt);
+      if (input === null || input.trim() === "") return; // cancelled or empty — require an explanation
+      feedback = input.trim();
+    } else {
+      feedback = window.prompt("Optional note for the investigator (leave blank to skip):") || undefined;
+    }
+
     setBusyId(id);
-    const res = await moderateSubmission(id, decision);
+    const res = await moderateSubmission(id, decision, feedback);
     setBusyId(null);
     if ("error" in res) { toast(res.error); return; }
     toast(decision === "approved" ? "Submission approved" : decision === "rejected" ? "Submission rejected" : "Changes requested");
