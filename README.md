@@ -1,43 +1,89 @@
 # NTMC — Investigator Portal (Next.js)
 
-Full-stack rebuild of the NTMC investigator-portal prototype. **Milestone 1** scaffold:
-NTMC design system, public landing (pixel-matched), auth screens, gated app/admin stubs,
-Supabase schema + RLS + fictional seed, and route-gating middleware.
+Full-stack rebuild of the NTMC investigator-portal prototype: all 20 screens ported
+1:1 to React (App Router), with real Supabase auth, Postgres + RLS, and live
+vehicle search. Runs in **demo mode** (fictional data, no backend required) until
+Supabase env vars are set, so it's explorable immediately and upgrades to live
+data with zero code changes.
 
 ## Stack
-Next.js (App Router) · React · TypeScript · Tailwind · Supabase (Postgres/Auth/Storage/RLS) ·
-Stripe (test, later milestone) · PWA (online-only).
+Next.js 14 (App Router) · React · TypeScript · Tailwind · Supabase (Postgres/Auth/RLS) ·
+PWA-ready manifest · Vercel hosting.
 
 ## Quick start
 ```bash
 npm install
-cp .env.example .env.local   # fill Supabase + Stripe keys
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3000 — demo mode, no setup needed
 ```
 
-## Database
-1. Create a Supabase project; put its URL + anon + service-role keys in `.env.local`.
-2. Run `supabase/migrations/0001_init.sql` then `supabase/seed.sql` (SQL editor or `supabase db push`).
-3. Create demo auth users `investigator@demo.gov` and `admin@demo.gov`; insert matching `profiles`
-   (`verification_status='approved'`, one with `role='admin'`) and an active `memberships` row for the investigator.
+## Connecting a real database (Supabase)
 
-## Compliance (hard requirements — see handoff)
-- Fictional seed only; never add real concealed-identification locations.
-- Reference data gated by RLS (`is_active_member()`) **and** middleware.
-- 2FA sign-in; RBAC; verification-document auto-purge; rate-limit + audit on search.
-- Payments test mode only in dev.
+1. Create a project at [supabase.com](https://supabase.com).
+2. Copy `.env.example` to `.env.local` and fill in the Project URL, anon key and
+   service-role key (Project Settings → API).
+3. Run the SQL files against your project, in order (SQL Editor, or `supabase db push`):
+   - `supabase/migrations/0001_init.sql` — schema, enums, RLS policies
+   - `supabase/migrations/0002_profile_trigger.sql` — auto-creates a `profiles` row +
+     a pending `verification_requests` row whenever someone registers
+   - `supabase/seed.sql` — 18 fictional vehicles + placeholder reference points
+4. Create the two demo accounts (investigator + admin), auto-approved and ready to sign in:
+   ```bash
+   export $(cat .env.local | xargs)   # load env into the shell
+   npm run seed:demo
+   ```
+   This creates `investigator@demo.gov` / `admin@demo.gov` (password `demo-password`),
+   approves both, and gives the investigator an active annual membership.
+5. Restart `npm run dev`. The app now reads/writes the real database — registration
+   creates a real pending account, login enforces verification + role gating via
+   `middleware.ts`, and vehicle search/dossier pages query Postgres (RLS-guarded).
 
-## Build order (remaining)
-Auth wiring → investigator portal (dashboard/search/dossier/contribute/submissions/membership/account)
-→ admin (users/vehicles+CSV/submissions/verification/subscriptions/security/settings) → Stripe → PWA/SW
-→ document-purge job → deploy (Vercel + Supabase).
+## Deploying
+
+1. Push this repo to GitHub.
+2. Import it in [Vercel](https://vercel.com/new).
+3. Add the same variables from `.env.local` to the Vercel project (Settings → Environment Variables).
+4. Deploy. No build config needed — it's a standard Next.js app.
+
+## Compliance posture (see `files/NTMC-fullstack-handoff.md` for the full spec)
+Implemented in this pass:
+- Fictional seed data only — no real concealed-identification locations anywhere.
+- RBAC (`investigator` / `admin`) enforced in `middleware.ts` **and** Postgres RLS
+  (`is_admin()`, `is_active_member()` in the migration).
+- No vehicle/reference data is readable by an unapproved or inactive account —
+  gated at both layers.
+- Verification lifecycle: register → `profiles.verification_status='pending'` →
+  admin approves → full access.
+
+Deferred to a follow-up pass (flagged, not silently dropped):
+- **2FA/MFA enrollment & enforcement** — Supabase supports TOTP; the current
+  login is password-only. Add MFA enrollment UI + a challenge step in
+  `lib/actions/auth.ts` before handling real sensitive data.
+- **Stripe billing** (test mode) — membership/payments tables exist; checkout +
+  webhook + customer portal aren't wired yet (membership page is still demo-only).
+- **Verification-document upload + auto-purge job** — `verification_documents`
+  table + `purge_after` column exist; the signed-upload flow and the scheduled
+  purge function aren't built yet.
+- **Rate limiting + audit logging** on search/admin actions — `audit_logs` /
+  `security_events` tables exist; nothing writes to them yet.
+- **Next.js version**: pinned to `14.2.35` (patched within the 14.x line). A
+  couple of advisory CVEs only affect self-hosted custom servers / Pages-Router
+  i18n / `next/image` optimization — none of which this app uses, and it's
+  deployed on managed Vercel infra. Upgrading to Next 15/16 is a bigger lift
+  (async `cookies()`/`params`/`searchParams`) — worth doing as a dedicated pass.
 
 ## Structure
-- `app/(public)` — landing
+- `app/(public)` — landing (hero, network, how-it-works, verification, pricing, FAQ)
 - `app/(auth)` — login / register / verification-pending
-- `app/(app)` — investigator portal (gated)
-- `app/(admin)` — admin console (admin-only)
-- `components/` — ui + site primitives
-- `lib/supabase` — server/client helpers · `lib/mock-data.ts`
-- `supabase/` — migration + seed
+- `app/(app)` — investigator portal (gated): dashboard, search, vehicles/[id],
+  contribute, submissions, membership, account
+- `app/(admin)` — admin console (admin-only): overview, users, vehicles,
+  submissions, verification, subscriptions, security, settings
+- `components/ui` — design-system primitives (icons, chips, toast, toggle)
+- `components/app`, `components/admin` — feature components
+- `lib/supabase` — server/browser Supabase clients + config check
+- `lib/data.ts`, `lib/session.ts` — data access (Supabase when configured, demo fallback otherwise)
+- `lib/actions/auth.ts` — register / login / logout server actions
+- `lib/demo-data.ts` — fictional demo data (used standalone and as a fallback)
+- `supabase/` — migrations + seed
+- `scripts/seed-demo-users.mjs` — creates & approves the two demo accounts
 - `middleware.ts` — auth + role + verification gating
