@@ -25,6 +25,13 @@ export async function middleware(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));
 
+  // If the account has 2FA enabled but this session hasn't completed the
+  // challenge yet (aal1 -> aal2), send it to the code-entry step first.
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+    return NextResponse.redirect(new URL("/login/verify", req.url));
+  }
+
   const { data: profile } = await supabase.from("profiles").select("role, verification_status").eq("id", user.id).single();
   if (ADMIN.some((p) => path.startsWith(p)) && profile?.role !== "admin") return NextResponse.redirect(new URL("/dashboard", req.url));
   if (PROTECTED.some((p) => path.startsWith(p)) && profile?.verification_status !== "approved") return NextResponse.redirect(new URL("/verification-pending", req.url));

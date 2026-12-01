@@ -4,10 +4,13 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { Toggle } from "@/components/ui/Toggle";
 import { DemoButton, DemoLink } from "@/components/app/DemoButton";
 import { LogoutButton } from "@/components/app/LogoutButton";
+import { MfaPanel } from "@/components/app/MfaPanel";
+import { listMfaFactors } from "@/lib/actions/mfa";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { Monitor } from "@/components/ui/icons";
 
 export default async function AccountPage() {
-  const p = await getProfile("investigator");
+  const [p, factors] = await Promise.all([getProfile("investigator"), listMfaFactors()]);
 
   return (
     <>
@@ -32,10 +35,7 @@ export default async function AccountPage() {
         </div>
         <div className="panel card">
           <div className="ph"><h3>Security</h3></div>
-          <div className="set-row">
-            <div className="st-main"><b>Two-factor authentication</b><span>Authenticator app enabled</span></div>
-            <Toggle defaultOn />
-          </div>
+          <MfaPanel factors={factors} configured={isSupabaseConfigured()} />
           <div className="set-row">
             <div className="st-main"><b>Change password</b><span>Last changed 3 months ago</span></div>
             <DemoButton msg="Demo — change password">Change</DemoButton>
