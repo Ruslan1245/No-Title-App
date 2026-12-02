@@ -10,7 +10,7 @@ import { VehicleFormModal, type VehicleFormValues } from "./VehicleFormModal";
 import type { Vehicle } from "@/lib/demo-data";
 
 const EMPTY_FORM: VehicleFormValues = {
-  make: "", model: "", year: String(new Date().getFullYear()), bodyStyle: "", status: "published", vin: "",
+  make: "", model: "", year: String(new Date().getFullYear()), bodyStyle: "", status: "published", vin: "", photo: null,
 };
 
 type ModalState = null | { mode: "add" } | { mode: "edit"; vehicle: Vehicle };
@@ -58,7 +58,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
 
   async function handleSubmit(values: VehicleFormValues) {
     const yearNum = parseInt(values.year, 10);
-    const input = { make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin };
+    const input = { make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin, photo: values.photo };
     setSubmitting(true);
     setFormError(undefined);
     const res = modal && modal.mode === "edit" ? await updateVehicle(modal.vehicle.id, input) : await createVehicle(input);
@@ -158,9 +158,11 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
                   bodyStyle: modal.vehicle.body === "—" ? "" : modal.vehicle.body,
                   status: modal.vehicle.status === "Published" ? "published" : "draft",
                   vin: modal.vehicle.vin || "",
+                  photo: null,
                 }
               : EMPTY_FORM
           }
+          currentImageUrl={modal.mode === "edit" ? modal.vehicle.imageUrl : undefined}
           onCancel={() => setModal(null)}
           onSubmit={handleSubmit}
           submitting={submitting}

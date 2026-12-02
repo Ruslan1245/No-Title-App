@@ -18,7 +18,7 @@ export function VehicleDetailActions({ vehicle }: { vehicle: Vehicle }) {
     setSubmitting(true);
     setError(undefined);
     const res = await updateVehicle(vehicle.id, {
-      make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin,
+      make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin, photo: values.photo,
     });
     setSubmitting(false);
     if ("error" in res) { setError(res.error); return; }
@@ -53,7 +53,9 @@ export function VehicleDetailActions({ vehicle }: { vehicle: Vehicle }) {
             bodyStyle: vehicle.body === "—" ? "" : vehicle.body,
             status: vehicle.status === "Published" ? "published" : "draft",
             vin: vehicle.vin || "",
+            photo: null,
           }}
+          currentImageUrl={vehicle.imageUrl}
           onCancel={() => setEditing(false)}
           onSubmit={handleSubmit}
           submitting={submitting}

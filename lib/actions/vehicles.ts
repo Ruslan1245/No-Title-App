@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { VEHICLE_IMAGE_BUCKET } from "@/lib/data";
 
 export type ActionResult = { ok: true; id?: string } | { error: string };
 
@@ -12,6 +13,7 @@ export type VehicleInput = {
   bodyStyle: string;
   status: "draft" | "published";
   vin: string;
+  photo?: File | null;
 };
 
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -36,6 +38,19 @@ function validate(input: VehicleInput): string | null {
   return null;
 }
 
+async function uploadVehiclePhoto(
+  supabase: ReturnType<typeof createClient>,
+  vehicleId: string,
+  photo: File
+): Promise<string | null> {
+  const ext = (photo.name.split(".").pop() || "jpg").toLowerCase();
+  const path = `vehicles/${vehicleId}.${ext}`;
+  const { error } = await supabase.storage
+    .from(VEHICLE_IMAGE_BUCKET)
+    .upload(path, photo, { upsert: true, contentType: photo.type || "image/jpeg" });
+  return error ? null : path;
+}
+
 export async function createVehicle(input: VehicleInput): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { error: "Connect a database first." };
   const { supabase, user, isAdmin } = await requireAdmin();
@@ -58,6 +73,11 @@ export async function createVehicle(input: VehicleInput): Promise<ActionResult> 
     .select("id")
     .single();
   if (error || !data) return { error: error?.message || "Could not create vehicle." };
+
+  if (input.photo) {
+    const path = await uploadVehiclePhoto(supabase, data.id, input.photo);
+    if (path) await supabase.from("vehicles").update({ image_path: path }).eq("id", data.id);
+  }
 
   await supabase.from("audit_logs").insert({ actor: user.id, action: "vehicle_created", target: data.id });
 
@@ -87,6 +107,11 @@ export async function updateVehicle(id: string, input: VehicleInput): Promise<Ac
     })
     .eq("id", id);
   if (error) return { error: error.message };
+
+  if (input.photo) {
+    const path = await uploadVehiclePhoto(supabase, id, input.photo);
+    if (path) await supabase.from("vehicles").update({ image_path: path }).eq("id", id);
+  }
 
   await supabase.from("audit_logs").insert({ actor: user.id, action: "vehicle_updated", target: id });
 
