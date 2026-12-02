@@ -4,6 +4,7 @@ import { getVehicleWithRefs } from "@/lib/data";
 import { CarIcon, FileIcon, Info, ArrowLeft } from "@/components/ui/icons";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { DemoButton } from "@/components/app/DemoButton";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 export default async function VehicleDetail({ params }: { params: { id: string } }) {
   const result = await getVehicleWithRefs(params.id);
@@ -19,8 +20,11 @@ export default async function VehicleDetail({ params }: { params: { id: string }
       <div className="dossier-top">
         <div className="dossier-img">
           {v.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={v.imageUrl} alt={`${v.make} ${v.model}`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={v.imageUrl} alt={`${v.make} ${v.model}`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+              <ImageLightbox src={v.imageUrl} alt={`${v.make} ${v.model}`} />
+            </>
           ) : (
             <>
               <CarIcon />
