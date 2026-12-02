@@ -37,6 +37,7 @@ export const Trash = (p: P) => (<I {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H
 export const Ban = (p: P) => (<I {...p}><circle cx="12" cy="12" r="9" /><path d="M4.9 4.9l14.2 14.2" /></I>);
 export const LogOut = (p: P) => (<I {...p}><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" /><path d="M16 17l5-5-5-5M21 12H9" /></I>);
 export const Upload = (p: P) => (<I {...p}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></I>);
+export const Maximize = (p: P) => (<I {...p}><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></I>);
 export const ImageIcon = (p: P) => (<I {...p}><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="M21 15l-5-5L5 21" /></I>);
 export const Info = (p: P) => (<I {...p}><path d="M12 9v4M12 17h.01" /><circle cx="12" cy="12" r="9" /></I>);
 export const Dollar = (p: P) => (<I {...p}><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></I>);

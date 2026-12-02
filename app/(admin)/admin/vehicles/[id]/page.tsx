@@ -22,7 +22,7 @@ export default async function AdminVehicleDetailPage({ params }: { params: { id:
         <div className="dossier-img">
           {v.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={v.imageUrl} alt={`${v.make} ${v.model}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <img src={v.imageUrl} alt={`${v.make} ${v.model}`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
           ) : (
             <CarIcon />
           )}
