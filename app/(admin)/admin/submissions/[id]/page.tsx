@@ -4,6 +4,7 @@ import { getAdminSubmissionDetail } from "@/lib/admin-data";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { ArrowLeft, ImageIcon } from "@/components/ui/icons";
 import { SubmissionDecision } from "@/components/admin/SubmissionDecision";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,11 @@ export default async function AdminSubmissionDetailPage({ params }: { params: { 
           <div className="ph"><h3>Submitted photo</h3></div>
           <div className="dossier-img" style={{ aspectRatio: "4/3" }}>
             {sub.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={sub.imageUrl} alt={sub.vehicleLabel} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sub.imageUrl} alt={sub.vehicleLabel} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                <ImageLightbox src={sub.imageUrl} alt={sub.vehicleLabel} />
+              </>
             ) : (
               <ImageIcon size={48} sw={1.5} />
             )}

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getMySubmissionDetail } from "@/lib/data";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { ArrowLeft, ImageIcon, Info } from "@/components/ui/icons";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,11 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
           <div className="ph"><h3>Submitted photo</h3></div>
           <div className="dossier-img" style={{ aspectRatio: "4/3" }}>
             {sub.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={sub.imageUrl} alt={sub.vehicle} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sub.imageUrl} alt={sub.vehicle} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                <ImageLightbox src={sub.imageUrl} alt={sub.vehicle} />
+              </>
             ) : (
               <ImageIcon size={48} sw={1.5} />
             )}

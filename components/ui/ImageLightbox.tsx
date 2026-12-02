@@ -20,10 +20,14 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
       {open ? (
         <div
           onClick={() => setOpen(false)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", zIndex: 300, display: "grid", placeItems: "center", padding: 24, cursor: "zoom-out" }}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", zIndex: 300, display: "grid", placeItems: "center", cursor: "zoom-out" }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 4 }} />
+          <img
+            src={src}
+            alt={alt}
+            style={{ width: "80vw", height: "80vh", maxWidth: "80vw", maxHeight: "80vh", objectFit: "contain", borderRadius: 6, boxShadow: "0 20px 60px -20px rgba(0,0,0,.8)" }}
+          />
         </div>
       ) : null}
     </>
