@@ -63,7 +63,7 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
   const supabase = createClient();
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, first_name, last_name, agency_name, verification_status, created_at, memberships(plan, status)")
+    .select("id, first_name, last_name, agency_name, verification_status, created_at, avatar_path, memberships(plan, status)")
     .order("created_at", { ascending: false });
   if (!profiles) return [];
 
@@ -71,7 +71,7 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
   const { data: authData } = await admin.auth.admin.listUsers({ perPage: 200 });
   const emailById = new Map((authData?.users || []).map((u) => [u.id, u.email || "—"]));
 
-  return profiles.map((p) => {
+  return Promise.all(profiles.map(async (p) => {
     const m = oneOrFirst<MembershipRow>(p.memberships as unknown as MembershipRow | MembershipRow[]);
     return {
       id: p.id,
@@ -81,8 +81,9 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
       registered: fmtDate(p.created_at),
       verification: VF_LABEL[p.verification_status] || p.verification_status,
       membership: m?.status === "active" ? (m.plan === "annual" ? "Annual" : "Monthly") : "—",
+      avatarUrl: await getAvatarUrl(p.avatar_path),
     };
-  });
+  }));
 }
 
 export async function getAdminVerifications(): Promise<AdminVerifRow[]> {
