@@ -131,6 +131,13 @@ function Shell({ variant, user, adminCounts, invCounts, children }: { variant: "
 
   return (
     <div className={`app ${variant === "inv" ? "has-mobile-nav" : ""}`}>
+      {drawer ? (
+        <div
+          onClick={() => setDrawer(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 99 }}
+          aria-hidden="true"
+        />
+      ) : null}
       <aside className={`sidebar ${drawer ? "drawer" : ""}`}>
         <div className="brand">
           <Link href="/" className="logo">

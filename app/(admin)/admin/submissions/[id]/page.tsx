@@ -22,7 +22,17 @@ export default async function AdminSubmissionDetailPage({ params }: { params: { 
           <h2>{sub.vehicleLabel}</h2>
           <StatusChip value={sub.status} />
         </div>
-        <p>Submitted by {sub.userName} · {sub.agency} · {sub.date}</p>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 7 }}>
+          <div className="avatar" style={{ width: 24, height: 24, fontSize: 10, overflow: "hidden" }}>
+            {sub.userAvatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={sub.userAvatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              sub.userName.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()
+            )}
+          </div>
+          <p>Submitted by {sub.userName} · {sub.agency} · {sub.date}</p>
+        </div>
       </div>
 
       <div className="grid g-2" style={{ alignItems: "start" }}>
@@ -49,6 +59,7 @@ export default async function AdminSubmissionDetailPage({ params }: { params: { 
         <div className="panel card">
           <div className="ph"><h3>Submission details</h3></div>
           <div className="kv" style={{ marginTop: 0 }}>
+            <div className="k"><div className="lab">VIN</div><div className="val mono">{sub.vin}</div></div>
             <div className="k"><div className="lab">Submitted by</div><div className="val">{sub.userName}</div></div>
             <div className="k"><div className="lab">Agency</div><div className="val">{sub.agency}</div></div>
             <div className="k"><div className="lab">Vehicle</div><div className="val">{sub.vehicleLabel}</div></div>

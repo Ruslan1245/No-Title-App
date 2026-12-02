@@ -76,7 +76,14 @@ export function UsersClient({ users }: { users: AdminUserRow[] }) {
               <tr key={u.id}>
                 <td>
                   <div className="cell-user">
-                    <div className="avatar">{initialsOf(u.name)}</div>
+                    <div className="avatar" style={{ overflow: "hidden" }}>
+                      {u.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={u.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        initialsOf(u.name)
+                      )}
+                    </div>
                     <div><b>{u.name}</b><span>{u.email}</span></div>
                   </div>
                 </td>

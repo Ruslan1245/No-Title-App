@@ -5,6 +5,9 @@ import { VEHICLE_IMAGE_BUCKET } from "@/lib/data";
 
 export type ActionResult = { ok: true } | { error: string };
 
+// Standard VIN: 17 characters, letters (except I/O/Q) and digits.
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
+
 export async function createSubmission(formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { ok: true }; // demo mode — nothing to persist
 
@@ -17,7 +20,12 @@ export async function createSubmission(formData: FormData): Promise<ActionResult
   const description = String(formData.get("description") || "");
   const comments = String(formData.get("comments") || "");
   const qualityScore = Number(formData.get("qualityScore") || 0);
+  const vin = String(formData.get("vin") || "").trim().toUpperCase();
   const file = formData.get("file");
+
+  if (!VIN_RE.test(vin)) {
+    return { error: "Enter a valid 17-character VIN (letters and digits only, no I/O/Q)." };
+  }
 
   const { data: sub, error: subErr } = await supabase
     .from("submissions")
@@ -28,6 +36,7 @@ export async function createSubmission(formData: FormData): Promise<ActionResult
       type,
       description,
       comments,
+      vin,
       status: "pending_review",
       quality_score: qualityScore || null,
     })

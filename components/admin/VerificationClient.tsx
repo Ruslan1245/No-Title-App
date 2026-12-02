@@ -39,7 +39,19 @@ export function VerificationClient({ rows }: { rows: AdminVerifRow[] }) {
               <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--muted)", padding: 34 }}>No pending requests.</td></tr>
             ) : rows.map((v) => (
               <tr key={v.requestId}>
-                <td><div className="cell-user"><div className="avatar">{initialsOf(v.name)}</div><div><b>{v.name}</b></div></div></td>
+                <td>
+                  <div className="cell-user">
+                    <div className="avatar" style={{ overflow: "hidden" }}>
+                      {v.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={v.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        initialsOf(v.name)
+                      )}
+                    </div>
+                    <div><b>{v.name}</b></div>
+                  </div>
+                </td>
                 <td>{v.agency}</td>
                 <td className="mono">{v.applied}</td>
                 <td><StatusChip value={v.status} /></td>

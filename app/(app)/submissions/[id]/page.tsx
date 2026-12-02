@@ -50,6 +50,7 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
         <div className="panel card">
           <div className="ph"><h3>Details</h3></div>
           <div className="kv" style={{ marginTop: 0 }}>
+            <div className="k"><div className="lab">VIN</div><div className="val mono">{sub.vin}</div></div>
             <div className="k"><div className="lab">Type</div><div className="val">{sub.type}</div></div>
             <div className="k"><div className="lab">Vehicle</div><div className="val">{sub.vehicle}</div></div>
           </div>

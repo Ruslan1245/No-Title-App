@@ -137,7 +137,7 @@ export async function getVehicleWithRefs(
   }
 }
 
-export type MySubmission = { id: string; title: string; vehicle: string; date: string; status: string; feedback: string };
+export type MySubmission = { id: string; title: string; vehicle: string; date: string; status: string; feedback: string; vin: string };
 
 const SUB_STATUS_LABEL: Record<string, string> = {
   pending_review: "Pending review",
@@ -168,7 +168,7 @@ export async function getMyActiveSubmissionsCount(): Promise<number> {
 
 export async function getMySubmissions(): Promise<MySubmission[]> {
   if (!isSupabaseConfigured()) {
-    return MYSUBS.map((s, i) => ({ id: String(i), title: s.t, vehicle: s.v, date: s.d, status: s.s, feedback: s.fb }));
+    return MYSUBS.map((s, i) => ({ id: String(i), title: s.t, vehicle: s.v, date: s.d, status: s.s, feedback: s.fb, vin: "" }));
   }
 
   try {
@@ -178,7 +178,7 @@ export async function getMySubmissions(): Promise<MySubmission[]> {
 
     const { data, error } = await supabase
       .from("submissions")
-      .select("id, title, type, status, reviewer_feedback, created_at, vehicles(make, model, year)")
+      .select("id, title, type, status, reviewer_feedback, created_at, vin, vehicles(make, model, year)")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
     if (error || !data) return [];
@@ -195,6 +195,7 @@ export async function getMySubmissions(): Promise<MySubmission[]> {
         date: new Date(r.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
         status: SUB_STATUS_LABEL[r.status] || r.status,
         feedback: r.reviewer_feedback || "—",
+        vin: r.vin || "—",
       };
     });
   } catch {
@@ -214,6 +215,7 @@ export type SubmissionDetail = {
   feedback: string;
   quality: number | null;
   imageUrl?: string;
+  vin: string;
 };
 
 export async function getMySubmissionDetail(id: string): Promise<SubmissionDetail | null> {
@@ -223,7 +225,7 @@ export async function getMySubmissionDetail(id: string): Promise<SubmissionDetai
     if (!s) return null;
     return {
       id, title: s.t, type: "New reference image", description: "Demonstration submission — no live data connected.",
-      comments: "", vehicle: s.v, date: s.d, status: s.s, feedback: s.fb, quality: null,
+      comments: "", vehicle: s.v, date: s.d, status: s.s, feedback: s.fb, quality: null, vin: "",
     };
   }
 
@@ -234,7 +236,7 @@ export async function getMySubmissionDetail(id: string): Promise<SubmissionDetai
 
     const { data: r, error } = await supabase
       .from("submissions")
-      .select("id, title, type, description, comments, status, reviewer_feedback, quality_score, created_at, vehicles(make, model, year)")
+      .select("id, title, type, description, comments, status, reviewer_feedback, quality_score, created_at, vin, vehicles(make, model, year)")
       .eq("id", id)
       .eq("user_id", user.id)
       .single();
@@ -263,6 +265,7 @@ export async function getMySubmissionDetail(id: string): Promise<SubmissionDetai
       feedback: r.reviewer_feedback || "—",
       quality: r.quality_score,
       imageUrl: await getVehicleImageUrl(img?.image_path),
+      vin: r.vin || "—",
     };
   } catch {
     return null;

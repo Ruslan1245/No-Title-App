@@ -99,14 +99,14 @@ export async function getAdminVerifications(): Promise<AdminVerifRow[]> {
   // the embed must be disambiguated by constraint name or PostgREST errors.
   const { data, error } = await supabase
     .from("verification_requests")
-    .select("id, user_id, organization, status, applied_at, profiles!verification_requests_user_id_fkey(first_name, last_name, agency_name)")
+    .select("id, user_id, organization, status, applied_at, profiles!verification_requests_user_id_fkey(first_name, last_name, agency_name, avatar_path)")
     .in("status", ["pending", "under_review"])
     .order("applied_at", { ascending: false });
   if (error || !data) return [];
 
-  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
+  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null; avatar_path: string | null };
 
-  return data.map((r) => {
+  return Promise.all(data.map(async (r) => {
     const p = oneOrFirst<ProfileRow>(r.profiles as unknown as ProfileRow | ProfileRow[]);
     const name = p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() : "";
     return {
@@ -116,8 +116,9 @@ export async function getAdminVerifications(): Promise<AdminVerifRow[]> {
       agency: r.organization || p?.agency_name || "—",
       applied: fmtDate(r.applied_at),
       status: r.status === "under_review" ? "Under review" : "Pending",
+      avatarUrl: await getAvatarUrl(p?.avatar_path),
     };
-  });
+  }));
 }
 
 export type AdminSubmissionRow = {
@@ -129,12 +130,13 @@ export type AdminSubmissionRow = {
   quality: number | null;
   status: string;
   imageUrl?: string;
+  vin: string;
 };
 
 export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
   if (!isSupabaseConfigured()) {
     return DEMO_MOD.map((m, i) => ({
-      id: String(i), vehicleLabel: m.v, userName: m.u, agency: m.ag, date: m.d, quality: m.q, status: m.s,
+      id: String(i), vehicleLabel: m.v, userName: m.u, agency: m.ag, date: m.d, quality: m.q, status: m.s, vin: "",
     }));
   }
   if (!(await isCallerAdmin())) return [];
@@ -142,7 +144,7 @@ export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
   const supabase = createClient();
   const { data } = await supabase
     .from("submissions")
-    .select("id, status, quality_score, created_at, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
+    .select("id, status, quality_score, created_at, vin, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
     .eq("status", "pending_review")
     .order("created_at", { ascending: false });
   if (!data) return [];
@@ -174,6 +176,7 @@ export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
       quality: r.quality_score,
       status: "Pending",
       imageUrl: await getVehicleImageUrl(imagePathById.get(r.id)),
+      vin: r.vin || "—",
     };
   }));
 }
@@ -236,6 +239,8 @@ export type AdminSubmissionDetail = {
   quality: number | null;
   status: string;
   imageUrl?: string;
+  userAvatarUrl?: string;
+  vin: string;
 };
 
 const SUB_STATUS_LABEL: Record<string, string> = {
@@ -254,7 +259,7 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
     return {
       id, vehicleLabel: m.v, userName: m.u, agency: m.ag, date: m.d,
       type: "New reference image", description: "Demonstration submission — no live data connected.",
-      comments: "", quality: m.q, status: m.s,
+      comments: "", quality: m.q, status: m.s, vin: "",
     };
   }
   if (!(await isCallerAdmin())) return null;
@@ -262,7 +267,7 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
   const supabase = createClient();
   const { data: r, error } = await supabase
     .from("submissions")
-    .select("id, type, description, comments, status, quality_score, created_at, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
+    .select("id, type, description, comments, status, quality_score, created_at, vin, vehicles(make, model, year), profiles(first_name, last_name, agency_name, avatar_path)")
     .eq("id", id)
     .single();
   if (error || !r) return null;
@@ -275,7 +280,7 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
     .maybeSingle();
 
   type VehicleRow = { make: string; model: string; year: number };
-  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
+  type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null; avatar_path: string | null };
   const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
   const p = oneOrFirst<ProfileRow>(r.profiles as unknown as ProfileRow | ProfileRow[]);
 
@@ -290,6 +295,8 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
     comments: r.comments || "",
     quality: r.quality_score,
     status: SUB_STATUS_LABEL[r.status] || r.status,
+    userAvatarUrl: await getAvatarUrl(p?.avatar_path),
+    vin: r.vin || "—",
     imageUrl: await getVehicleImageUrl(img?.image_path),
   };
 }

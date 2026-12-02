@@ -16,6 +16,7 @@ const METRICS: Metric[] = [
 ];
 const SCORE = Math.round(METRICS.reduce((a, m) => a + m.v, 0) / METRICS.length);
 const CIRC = 251;
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
@@ -34,7 +35,11 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   const [type, setType] = useState("New reference image");
   const [description, setDescription] = useState("Clear reference photo, good lighting, taken at a licensed dealership.");
   const [comments, setComments] = useState("");
+  const [vin, setVin] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const vinValid = VIN_RE.test(vin);
+  const vinTouched = vin.length > 0;
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -59,12 +64,14 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   }
 
   async function submit() {
+    if (!vinValid) { toast("Enter a valid 17-character VIN first."); return; }
     setSubmitting(true);
     const fd = new FormData();
     fd.append("vehicleId", vehicleId);
     fd.append("type", type);
     fd.append("description", description);
     fd.append("comments", comments);
+    fd.append("vin", vin);
     fd.append("qualityScore", String(ran ? SCORE : 0));
     if (file) fd.append("file", file);
     const res = await createSubmission(fd);
@@ -94,6 +101,26 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
             <select className="select" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
               {vehicles.map((v) => <option key={v.id} value={v.id}>{v.make} {v.model} {v.year}</option>)}
             </select>
+          </div>
+          <div className="field">
+            <label>VIN (required)</label>
+            <input
+              className="input"
+              value={vin}
+              maxLength={17}
+              placeholder="17-character vehicle identification number"
+              onChange={(e) => setVin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+              style={vinTouched && !vinValid ? { borderColor: "var(--error)" } : undefined}
+            />
+            {vinTouched && !vinValid ? (
+              <p style={{ color: "var(--error)", fontSize: 12, marginTop: 6, fontFamily: "var(--mono)" }}>
+                {vin.length}/17 characters · letters and digits only (no I, O, Q)
+              </p>
+            ) : (
+              <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 6, fontFamily: "var(--mono)" }}>
+                The specific vehicle&rsquo;s own VIN — not the model&rsquo;s reference record.
+              </p>
+            )}
           </div>
           <div className="field">
             <label>Contribution type</label>
@@ -127,7 +154,7 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
             <label>Additional comments</label>
             <textarea className="input" rows={2} placeholder="Anything the reviewer should know." value={comments} onChange={(e) => setComments(e.target.value)} />
           </div>
-          <button className="btn btn-primary btn-block" onClick={submit} disabled={submitting}>Submit for review →</button>
+          <button className="btn btn-primary btn-block" onClick={submit} disabled={submitting || !vinValid}>Submit for review →</button>
         </div>
 
         <div className="panel card">
