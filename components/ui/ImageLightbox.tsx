@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Maximize } from "./icons";
+import { Maximize, X } from "./icons";
 
 export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
   const [open, setOpen] = useState(false);
@@ -22,6 +22,15 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
           onClick={() => setOpen(false)}
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", zIndex: 300, display: "grid", placeItems: "center", cursor: "zoom-out" }}
         >
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close"
+            className="icon-btn"
+            style={{ position: "fixed", top: 20, right: 20, zIndex: 301, background: "rgba(10,9,6,.8)" }}
+          >
+            <X size={18} />
+          </button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={src}
