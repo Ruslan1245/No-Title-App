@@ -115,7 +115,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
             {rows.length === 0 ? (
               <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--muted)", padding: 34 }}>No vehicles match your filters.</td></tr>
             ) : rows.map((v) => (
-              <tr key={v.id}>
+              <tr key={v.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/admin/vehicles/${v.id}`)}>
                 <td>
                   <div className="cell-user">
                     <div className="l-ic" style={{ width: 34, height: 34, color: "var(--muted-2)", overflow: "hidden" }}>
@@ -134,7 +134,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
                 <td className="mono">{v.refs}</td>
                 <td><StatusChip value={v.status} /></td>
                 <td style={{ color: "var(--muted)" }}>{v.updated}</td>
-                <td>
+                <td onClick={(e) => e.stopPropagation()}>
                   <div className="t-actions">
                     <button title="Edit" onClick={() => openEdit(v)}><Edit size={14} /></button>
                     <button title="Delete" onClick={() => handleDelete(v)}><Trash size={14} /></button>

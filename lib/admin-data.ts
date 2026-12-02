@@ -301,3 +301,49 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
     imageUrl: await getVehicleImageUrl(img?.image_path),
   };
 }
+
+export type AdminRefPoint = { zone: string; description: string; code: string; status: string };
+
+export async function getAdminVehicleDetail(
+  id: string
+): Promise<{ vehicle: Vehicle; refs: AdminRefPoint[] } | null> {
+  if (!isSupabaseConfigured()) {
+    const v = DEMO_VEHICLES.find((x) => x.id === id);
+    if (!v) return null;
+    const zones = ["A", "B", "C", "D", "E"].slice(0, v.refs);
+    return {
+      vehicle: v,
+      refs: zones.map((z, i) => ({ zone: z, description: "Demonstration placeholder — no real location shown", code: `REF·${z}${i + 1}`, status: "Published" })),
+    };
+  }
+  if (!(await isCallerAdmin())) return null;
+
+  const supabase = createClient();
+  const { data: r, error } = await supabase.from("vehicles").select("*").eq("id", id).single();
+  if (error || !r) return null;
+
+  const { data: refs } = await supabase
+    .from("vehicle_references")
+    .select("*")
+    .eq("vehicle_id", id)
+    .order("zone_label");
+
+  const vehicle: Vehicle = {
+    id: r.id, make: r.make, model: r.model, year: r.year,
+    body: r.body_style || "—", refs: (refs || []).length,
+    updated: updatedLabel(r.updated_at),
+    status: r.status === "published" ? "Published" : "Draft",
+    imageUrl: await getVehicleImageUrl(r.image_path),
+    vin: r.vin || undefined,
+  };
+
+  return {
+    vehicle,
+    refs: (refs || []).map((x, i) => ({
+      zone: x.zone_label || String.fromCharCode(65 + i),
+      description: x.description || "Demonstration placeholder — no real location shown",
+      code: x.ref_code || `REF·${i + 1}`,
+      status: x.status === "published" ? "Published" : "Draft",
+    })),
+  };
+}
