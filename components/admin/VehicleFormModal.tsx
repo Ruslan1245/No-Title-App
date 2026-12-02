@@ -7,6 +7,7 @@ export type VehicleFormValues = {
   year: string;
   bodyStyle: string;
   status: "draft" | "published";
+  vin: string;
 };
 
 export function VehicleFormModal({
@@ -39,6 +40,16 @@ export function VehicleFormModal({
         <div className="row-2" style={{ marginBottom: 14 }}>
           <div><label className="flabel">Year</label><input className="input" type="number" value={values.year} onChange={(e) => setValues((v) => ({ ...v, year: e.target.value }))} /></div>
           <div><label className="flabel">Body style</label><input className="input" placeholder="Sedan, SUV, Pickup…" value={values.bodyStyle} onChange={(e) => setValues((v) => ({ ...v, bodyStyle: e.target.value }))} /></div>
+        </div>
+        <div className="field">
+          <label className="flabel">VIN</label>
+          <input
+            className="input"
+            maxLength={17}
+            placeholder="17-character vehicle identification number"
+            value={values.vin}
+            onChange={(e) => setValues((v) => ({ ...v, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") }))}
+          />
         </div>
         <div style={{ marginBottom: 22 }}>
           <label className="flabel">Status</label>

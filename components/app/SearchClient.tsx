@@ -20,6 +20,7 @@ function VehicleCard({ v }: { v: Vehicle }) {
       <div className="veh-body">
         <b>{v.make} {v.model}</b>
         <div className="m">{v.body} · {v.year}</div>
+        {v.vin ? <div className="m" style={{ marginTop: 2 }}>VIN {v.vin}</div> : null}
         <div className="foot">
           <span className="mono">{v.id}</span>
           <span className="chip chip-info">Open →</span>
@@ -39,6 +40,7 @@ export function SearchClient({
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
+  const [vin, setVin] = useState("");
   const [applied, setApplied] = useState({ make: "", model: "", year: "" });
 
   const modelOptions = useMemo(
@@ -46,18 +48,18 @@ export function SearchClient({
     [make, models]
   );
 
-  const results = useMemo(
-    () =>
-      vehicles.filter(
-        (v) =>
-          (!applied.make || v.make === applied.make) &&
-          (!applied.model || v.model === applied.model) &&
-          (!applied.year || String(v.year) === applied.year)
-      ),
-    [vehicles, applied]
-  );
+  const results = useMemo(() => {
+    const vinNeedle = vin.trim().toUpperCase();
+    return vehicles.filter(
+      (v) =>
+        (!applied.make || v.make === applied.make) &&
+        (!applied.model || v.model === applied.model) &&
+        (!applied.year || String(v.year) === applied.year) &&
+        (!vinNeedle || (v.vin || "").toUpperCase().includes(vinNeedle))
+    );
+  }, [vehicles, applied, vin]);
 
-  const reset = () => { setMake(""); setModel(""); setYear(""); setApplied({ make: "", model: "", year: "" }); };
+  const reset = () => { setMake(""); setModel(""); setYear(""); setVin(""); setApplied({ make: "", model: "", year: "" }); };
 
   return (
     <>
@@ -67,6 +69,12 @@ export function SearchClient({
       </div>
 
       <div className="card search-console">
+        <div className="toolbar" style={{ marginBottom: 14 }}>
+          <div className="search-input">
+            <Search size={16} />
+            <input placeholder="Search by VIN…" value={vin} onChange={(e) => setVin(e.target.value)} />
+          </div>
+        </div>
         <div className="search-fields">
           <div>
             <label>Make</label>

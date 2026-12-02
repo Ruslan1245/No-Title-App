@@ -11,7 +11,10 @@ export type VehicleInput = {
   year: number;
   bodyStyle: string;
   status: "draft" | "published";
+  vin: string;
 };
+
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 async function requireAdmin() {
   const supabase = createClient();
@@ -29,6 +32,7 @@ function validate(input: VehicleInput): string | null {
     return `Year must be between 1980 and ${currentYear + 1}.`;
   }
   if (input.status !== "draft" && input.status !== "published") return "Invalid status.";
+  if (input.vin && !VIN_RE.test(input.vin)) return "VIN must be 17 characters (letters and digits only, no I/O/Q).";
   return null;
 }
 
@@ -48,6 +52,7 @@ export async function createVehicle(input: VehicleInput): Promise<ActionResult> 
       year: input.year,
       body_style: input.bodyStyle.trim() || null,
       status: input.status,
+      vin: input.vin.trim().toUpperCase() || null,
       created_by: user.id,
     })
     .select("id")
@@ -77,6 +82,7 @@ export async function updateVehicle(id: string, input: VehicleInput): Promise<Ac
       year: input.year,
       body_style: input.bodyStyle.trim() || null,
       status: input.status,
+      vin: input.vin.trim().toUpperCase() || null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

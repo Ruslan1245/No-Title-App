@@ -83,6 +83,7 @@ export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]
       updated: updatedLabel(r.updated_at),
       status: r.status === "published" ? "Published" : "Draft",
       imageUrl: await getVehicleImageUrl(r.image_path),
+      vin: r.vin || undefined,
     })));
   } catch {
     return VEHICLES;
@@ -123,6 +124,7 @@ export async function getVehicleWithRefs(
       updated: updatedLabel(r.updated_at),
       status: r.status === "published" ? "Published" : "Draft",
       imageUrl: await getVehicleImageUrl(r.image_path),
+      vin: r.vin || undefined,
     };
     return {
       vehicle,

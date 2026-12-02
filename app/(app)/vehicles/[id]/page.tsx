@@ -44,6 +44,7 @@ export default async function VehicleDetail({ params }: { params: { id: string }
             <div className="k"><div className="lab">Model</div><div className="val">{v.model}</div></div>
             <div className="k"><div className="lab">Year</div><div className="val">{v.year}</div></div>
             <div className="k"><div className="lab">Body style</div><div className="val">{v.body}</div></div>
+            {v.vin ? <div className="k"><div className="lab">VIN</div><div className="val mono">{v.vin}</div></div> : null}
           </div>
           <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
             <DemoButton msg="Demo — report submitted" className="btn btn-soft btn-sm">Report incorrect info</DemoButton>

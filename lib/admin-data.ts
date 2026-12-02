@@ -224,6 +224,7 @@ export async function getAdminVehicles(): Promise<Vehicle[]> {
     updated: updatedLabel(r.updated_at),
     status: r.status === "published" ? "Published" : "Draft",
     imageUrl: await getVehicleImageUrl(r.image_path),
+    vin: r.vin || undefined,
   })));
 }
 

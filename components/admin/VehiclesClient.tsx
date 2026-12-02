@@ -10,7 +10,7 @@ import { VehicleFormModal, type VehicleFormValues } from "./VehicleFormModal";
 import type { Vehicle } from "@/lib/demo-data";
 
 const EMPTY_FORM: VehicleFormValues = {
-  make: "", model: "", year: String(new Date().getFullYear()), bodyStyle: "", status: "published",
+  make: "", model: "", year: String(new Date().getFullYear()), bodyStyle: "", status: "published", vin: "",
 };
 
 type ModalState = null | { mode: "add" } | { mode: "edit"; vehicle: Vehicle };
@@ -45,7 +45,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
     const needle = q.toLowerCase();
     return vehicles.filter(
       (v) =>
-        (!needle || (v.make + " " + v.model).toLowerCase().includes(needle)) &&
+        (!needle || (v.make + " " + v.model).toLowerCase().includes(needle) || (v.vin || "").toLowerCase().includes(needle)) &&
         (!make || v.make === make) &&
         (!model || v.model === model) &&
         (!year || String(v.year) === year)
@@ -58,7 +58,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
 
   async function handleSubmit(values: VehicleFormValues) {
     const yearNum = parseInt(values.year, 10);
-    const input = { make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status };
+    const input = { make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin };
     setSubmitting(true);
     setFormError(undefined);
     const res = modal && modal.mode === "edit" ? await updateVehicle(modal.vehicle.id, input) : await createVehicle(input);
@@ -87,7 +87,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
       <div className="toolbar" style={{ flexWrap: "wrap" }}>
         <div className="search-input">
           <Search size={16} />
-          <input placeholder="Search make or model…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder="Search make, model or VIN…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <select className="select" style={{ width: "auto" }} value={make} onChange={(e) => { setMake(e.target.value); setModel(""); }}>
           <option value="">Any make</option>
@@ -109,11 +109,11 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>Record</th><th>Year</th><th>Refs</th><th>Status</th><th>Updated</th><th></th></tr>
+            <tr><th>Record</th><th>VIN</th><th>Year</th><th>Refs</th><th>Status</th><th>Updated</th><th></th></tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
-              <tr><td colSpan={6} style={{ textAlign: "center", color: "var(--muted)", padding: 34 }}>No vehicles match your filters.</td></tr>
+              <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--muted)", padding: 34 }}>No vehicles match your filters.</td></tr>
             ) : rows.map((v) => (
               <tr key={v.id}>
                 <td>
@@ -129,6 +129,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
                     <div><b>{v.make} {v.model}</b><span>{v.body} · {v.id}</span></div>
                   </div>
                 </td>
+                <td className="mono">{v.vin || "—"}</td>
                 <td className="mono">{v.year}</td>
                 <td className="mono">{v.refs}</td>
                 <td><StatusChip value={v.status} /></td>
@@ -156,6 +157,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
                   year: String(modal.vehicle.year),
                   bodyStyle: modal.vehicle.body === "—" ? "" : modal.vehicle.body,
                   status: modal.vehicle.status === "Published" ? "published" : "draft",
+                  vin: modal.vehicle.vin || "",
                 }
               : EMPTY_FORM
           }
