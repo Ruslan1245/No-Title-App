@@ -12,16 +12,25 @@ export type { Vehicle };
 export type VehicleFilter = { make?: string; model?: string; year?: string | number };
 
 export const VEHICLE_IMAGE_BUCKET = "vehicle-images";
+export const AVATAR_BUCKET = "avatars";
 
-export async function getVehicleImageUrl(path?: string | null): Promise<string | undefined> {
+export async function getSignedUrl(bucket: string, path?: string | null, expiresIn = 3600): Promise<string | undefined> {
   if (!path) return undefined;
   try {
     const admin = createAdminClient();
-    const { data } = await admin.storage.from(VEHICLE_IMAGE_BUCKET).createSignedUrl(path, 3600);
+    const { data } = await admin.storage.from(bucket).createSignedUrl(path, expiresIn);
     return data?.signedUrl;
   } catch {
     return undefined;
   }
+}
+
+export async function getVehicleImageUrl(path?: string | null): Promise<string | undefined> {
+  return getSignedUrl(VEHICLE_IMAGE_BUCKET, path);
+}
+
+export async function getAvatarUrl(path?: string | null): Promise<string | undefined> {
+  return getSignedUrl(AVATAR_BUCKET, path);
 }
 
 export function updatedLabel(iso?: string | null): string {

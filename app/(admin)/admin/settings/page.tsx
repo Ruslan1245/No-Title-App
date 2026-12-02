@@ -1,7 +1,11 @@
 import { DemoButton } from "@/components/app/DemoButton";
+import { AvatarUploader } from "@/components/app/AvatarUploader";
 import { Toggle } from "@/components/ui/Toggle";
+import { getProfile } from "@/lib/session";
 
-export default function AdminSettingsPage() {
+export default async function AdminSettingsPage() {
+  const p = await getProfile("admin");
+
   return (
     <>
       <div className="page-head">
@@ -13,13 +17,7 @@ export default function AdminSettingsPage() {
         <div className="panel card">
           <div className="ph"><h3>General</h3></div>
           <div className="field"><label>Application name</label><input className="input" defaultValue="NTMC — Investigator Portal" /></div>
-          <div className="field">
-            <label>Logo</label>
-            <DemoButton msg="Demo — upload logo" className="uploader" style={{ padding: 20, width: "100%" }}>
-              <b>Upload logo</b>
-              <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 4, fontFamily: "var(--mono)" }}>PNG or SVG</p>
-            </DemoButton>
-          </div>
+          <AvatarUploader currentUrl={p.avatarUrl} label="Upload your photo" />
           <DemoButton msg="Demo — settings saved" className="btn btn-ghost btn-sm">Save</DemoButton>
         </div>
         <div className="panel card">

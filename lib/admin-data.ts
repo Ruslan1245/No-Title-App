@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { updatedLabel, getVehicleImageUrl } from "@/lib/data";
+import { updatedLabel, getVehicleImageUrl, getAvatarUrl } from "@/lib/data";
 import { USERS as DEMO_USERS, VERIF as DEMO_VERIF, MOD as DEMO_MOD, VEHICLES as DEMO_VEHICLES, type Vehicle } from "@/lib/demo-data";
 
 export type AdminUserRow = {
@@ -13,6 +13,7 @@ export type AdminUserRow = {
   registered: string;
   verification: string;
   membership: string;
+  avatarUrl?: string;
 };
 
 export type AdminVerifRow = {
@@ -22,6 +23,7 @@ export type AdminVerifRow = {
   agency: string;
   applied: string;
   status: string;
+  avatarUrl?: string;
 };
 
 async function isCallerAdmin() {

@@ -5,6 +5,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { DemoButton, DemoLink } from "@/components/app/DemoButton";
 import { LogoutButton } from "@/components/app/LogoutButton";
 import { MfaPanel } from "@/components/app/MfaPanel";
+import { AvatarUploader } from "@/components/app/AvatarUploader";
 import { listMfaFactors } from "@/lib/actions/mfa";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { Monitor } from "@/components/ui/icons";
@@ -22,6 +23,7 @@ export default async function AccountPage() {
       <div className="grid g-2" style={{ alignItems: "start" }}>
         <div className="panel card">
           <div className="ph"><h3>Personal information</h3><DemoLink msg="Demo — edit profile">Edit</DemoLink></div>
+          <AvatarUploader currentUrl={p.avatarUrl} />
           <div className="kv" style={{ marginTop: 0 }}>
             <div className="k"><div className="lab">Name</div><div className="val">{p.name}</div></div>
             <div className="k"><div className="lab">Email</div><div className="val">{p.email}</div></div>

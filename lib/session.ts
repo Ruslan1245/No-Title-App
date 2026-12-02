@@ -4,6 +4,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getAvatarUrl } from "@/lib/data";
 
 export type Profile = {
   id: string | null;
@@ -15,6 +16,7 @@ export type Profile = {
   verificationStatus: string;
   initials: string;
   reverifyDue?: string | null;
+  avatarUrl?: string;
 };
 
 function initialsOf(name: string) {
@@ -43,7 +45,7 @@ export async function getProfile(fallback: "investigator" | "admin" = "investiga
     if (!user) return demo;
     const { data: p } = await supabase
       .from("profiles")
-      .select("id, first_name, last_name, agency_name, role_title, role, verification_status, reverify_due")
+      .select("id, first_name, last_name, agency_name, role_title, role, verification_status, reverify_due, avatar_path")
       .eq("id", user.id)
       .single();
     if (!p) return demo;
@@ -58,6 +60,7 @@ export async function getProfile(fallback: "investigator" | "admin" = "investiga
       verificationStatus: p.verification_status || "pending",
       initials: initialsOf(name),
       reverifyDue: p.reverify_due,
+      avatarUrl: await getAvatarUrl(p.avatar_path),
     };
   } catch {
     return demo;

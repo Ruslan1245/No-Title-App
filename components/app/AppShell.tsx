@@ -13,7 +13,19 @@ import type { ComponentType } from "react";
 type IconC = ComponentType<{ size?: number }>;
 type NavItem = { href: string; label: string; icon: IconC; badge?: number };
 type NavGroup = { group: string; items: NavItem[] };
-export type ShellUser = { name: string; org: string; initials: string };
+export type ShellUser = { name: string; org: string; initials: string; avatarUrl?: string };
+
+function UserAvatar({ user, className = "avatar", style }: { user: ShellUser; className?: string; style?: React.CSSProperties }) {
+  if (user.avatarUrl) {
+    return (
+      <div className={className} style={{ overflow: "hidden", ...style }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={user.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </div>
+    );
+  }
+  return <div className={className} style={style}>{user.initials}</div>;
+}
 
 export type InvNavCounts = { submissions: number };
 
@@ -148,7 +160,7 @@ function Shell({ variant, user, adminCounts, invCounts, children }: { variant: "
           ))}
         </nav>
         <div className="me">
-          <div className="avatar">{user.initials}</div>
+          <UserAvatar user={user} />
           <div className="info"><b>{user.name}</b><span>{user.org}</span></div>
         </div>
       </aside>
@@ -164,7 +176,9 @@ function Shell({ variant, user, adminCounts, invCounts, children }: { variant: "
             {variant === "inv" ? (
               <>
                 <TopbarBell />
-                <Link href="/account" className="avatar" style={{ textDecoration: "none" }}>{user.initials}</Link>
+                <Link href="/account" style={{ textDecoration: "none" }}>
+                  <UserAvatar user={user} />
+                </Link>
               </>
             ) : (
               <>
@@ -172,7 +186,7 @@ function Shell({ variant, user, adminCounts, invCounts, children }: { variant: "
                   <Search size={16} />
                   <input placeholder="Search console…" />
                 </div>
-                <div className="avatar">{user.initials}</div>
+                <UserAvatar user={user} />
               </>
             )}
           </div>
