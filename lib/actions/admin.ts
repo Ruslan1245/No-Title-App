@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export type ActionResult = { ok: true } | { error: string };
@@ -33,12 +34,16 @@ export async function approveUser(userId: string): Promise<ActionResult> {
 
   // Unblocks testing until Stripe billing (real membership purchase) is wired —
   // without this an approved investigator would still see zero search results.
-  await supabase.from("memberships").upsert({
+  // Uses the admin (service-role) client because memberships only has a
+  // `for select` RLS policy for regular users — a session-scoped upsert here
+  // is silently rejected by RLS, leaving status stuck at 'none'.
+  const { error: memErr } = await createAdminClient().from("memberships").upsert({
     user_id: userId,
     plan: "monthly",
     status: "active",
     current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString(),
   });
+  if (memErr) return { error: memErr.message };
 
   await supabase.from("audit_logs").insert({ actor: user.id, action: "verification_approved", target: userId });
 
@@ -128,7 +133,12 @@ export async function suspendUser(userId: string): Promise<ActionResult> {
     .eq("id", userId);
   if (profErr) return { error: profErr.message };
 
-  await supabase.from("memberships").update({ status: "canceled" }).eq("user_id", userId);
+  const { error: memErr } = await createAdminClient()
+    .from("memberships")
+    .update({ status: "canceled" })
+    .eq("user_id", userId);
+  if (memErr) return { error: memErr.message };
+
   await supabase.from("audit_logs").insert({ actor: user.id, action: "user_suspended", target: userId });
 
   revalidatePath("/admin/users");

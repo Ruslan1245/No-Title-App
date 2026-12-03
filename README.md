@@ -25,6 +25,8 @@ npm run dev                  # http://localhost:3000 — demo mode, no setup nee
    - `supabase/migrations/0001_init.sql` — schema, enums, RLS policies
    - `supabase/migrations/0002_profile_trigger.sql` — auto-creates a `profiles` row +
      a pending `verification_requests` row whenever someone registers
+   - `supabase/migrations/0003_membership_admin_write.sql` — lets admins activate/cancel
+     `memberships` rows; without it, approving a user never grants vehicle access
    - `supabase/seed.sql` — 18 fictional vehicles + placeholder reference points
 4. Create the two demo accounts (investigator + admin), auto-approved and ready to sign in:
    ```bash
