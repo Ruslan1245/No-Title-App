@@ -3,15 +3,23 @@ import { useState } from "react";
 import type { RefPoint } from "@/lib/data";
 
 export function RefPointsAccordion({ refs }: { refs: RefPoint[] }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+
+  function toggle(id: string) {
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   return (
     <div className="ref-points">
       {refs.map((r) => {
-        const open = openId === r.id;
+        const open = openIds.has(r.id);
         return (
           <div className={`ref-point${open ? " ref-point-open" : ""}`} key={r.id}>
-            <button type="button" className="ref-point-head" onClick={() => setOpenId(open ? null : r.id)}>
+            <button type="button" className="ref-point-head" onClick={() => toggle(r.id)}>
               <div className="rn">{r.zone}</div>
               <div><b>Reference zone {r.zone}</b><span>{open ? "Tap to collapse" : "Tap to view VIN etch location"}</span></div>
               <span className="mono">{r.code}</span>

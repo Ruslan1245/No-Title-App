@@ -19,7 +19,7 @@ function nextZoneLabel(refs: { zone: string }[]): string {
 export function ReferenceZonesManager({ vehicleId, refs }: { vehicleId: string; refs: AdminRefPoint[] }) {
   const router = useRouter();
   const toast = useToast();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<AdminRefPoint | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -63,10 +63,15 @@ export function ReferenceZonesManager({ vehicleId, refs }: { vehicleId: string; 
       ) : (
         <div className="ref-points">
           {refs.map((r) => {
-            const open = openId === r.id;
+            const open = openIds.has(r.id);
+            const toggle = () => setOpenIds((prev) => {
+              const next = new Set(prev);
+              if (next.has(r.id)) next.delete(r.id); else next.add(r.id);
+              return next;
+            });
             return (
               <div className={`ref-point${open ? " ref-point-open" : ""}`} key={r.id}>
-                <button type="button" className="ref-point-head" onClick={() => setOpenId(open ? null : r.id)}>
+                <button type="button" className="ref-point-head" onClick={toggle}>
                   <div className="rn">{r.zone}</div>
                   <div><b>Reference zone {r.zone}</b><span>{open ? "Tap to collapse" : "Tap to view"}</span></div>
                   <StatusChip value={r.status} className="mono" />
