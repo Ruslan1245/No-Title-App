@@ -5,6 +5,7 @@ import { CarIcon, FileIcon, Info, ArrowLeft } from "@/components/ui/icons";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { DemoButton } from "@/components/app/DemoButton";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
+import { RefPointsAccordion } from "@/components/app/RefPointsAccordion";
 
 export default async function VehicleDetail({ params }: { params: { id: string } }) {
   const result = await getVehicleWithRefs(params.id);
@@ -60,22 +61,14 @@ export default async function VehicleDetail({ params }: { params: { id: string }
       <div className="callout">
         <Info size={18} />
         <div>
-          <b style={{ color: "var(--cream)" }}>Prototype notice</b> — Reference points below are fictional placeholders. No real concealed identification locations are shown or stored in this demo.
+          <b style={{ color: "var(--cream)" }}>Prototype notice</b> — Reference zones below mark where this vehicle&apos;s VIN is etched into the frame, so an investigator in the field can confirm its true identity on the spot. Zones shown here are fictional placeholders — no real concealed locations are shown or stored in this demo.
         </div>
       </div>
 
       <h3 style={{ fontFamily: "var(--display)", textTransform: "uppercase", fontSize: 18, margin: "4px 0 12px", color: "var(--cream)", letterSpacing: ".01em" }}>
-        Reference points <span className="demo-tag">Placeholder</span>
+        VIN etch locations <span className="demo-tag">Placeholder</span>
       </h3>
-      <div className="ref-points">
-        {refs.map((r) => (
-          <div className="ref-point" key={r.zone}>
-            <div className="rn">{r.zone}</div>
-            <div><b>Reference zone {r.zone}</b><span>{r.description}</span></div>
-            <span className="mono">{r.code}</span>
-          </div>
-        ))}
-      </div>
+      <RefPointsAccordion refs={refs} />
 
       <div className="panel card" style={{ marginTop: 18 }}>
         <div className="ph"><h3>Reference documentation</h3></div>

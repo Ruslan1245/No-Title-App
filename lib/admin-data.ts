@@ -302,7 +302,7 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
   };
 }
 
-export type AdminRefPoint = { zone: string; description: string; code: string; status: string };
+export type AdminRefPoint = { id: string; zone: string; description: string; code: string; status: string; imageUrl?: string };
 
 export async function getAdminVehicleDetail(
   id: string
@@ -313,7 +313,7 @@ export async function getAdminVehicleDetail(
     const zones = ["A", "B", "C", "D", "E"].slice(0, v.refs);
     return {
       vehicle: v,
-      refs: zones.map((z, i) => ({ zone: z, description: "Demonstration placeholder — no real location shown", code: `REF·${z}${i + 1}`, status: "Published" })),
+      refs: zones.map((z, i) => ({ id: z, zone: z, description: "Demonstration placeholder — no real location shown", code: `REF·${z}${i + 1}`, status: "Published" })),
     };
   }
   if (!(await isCallerAdmin())) return null;
@@ -339,11 +339,13 @@ export async function getAdminVehicleDetail(
 
   return {
     vehicle,
-    refs: (refs || []).map((x, i) => ({
+    refs: await Promise.all((refs || []).map(async (x, i) => ({
+      id: x.id,
       zone: x.zone_label || String.fromCharCode(65 + i),
-      description: x.description || "Demonstration placeholder — no real location shown",
+      description: x.description || "",
       code: x.ref_code || `REF·${i + 1}`,
       status: x.status === "published" ? "Published" : "Draft",
-    })),
+      imageUrl: await getVehicleImageUrl(x.image_path),
+    }))),
   };
 }

@@ -5,6 +5,7 @@ import { CarIcon, ArrowLeft } from "@/components/ui/icons";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { VehicleDetailActions } from "@/components/admin/VehicleDetailActions";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
+import { ReferenceZonesManager } from "@/components/admin/ReferenceZonesManager";
 
 export const dynamic = "force-dynamic";
 
@@ -54,22 +55,9 @@ export default async function AdminVehicleDetailPage({ params }: { params: { id:
       </div>
 
       <h3 style={{ fontFamily: "var(--display)", textTransform: "uppercase", fontSize: 18, margin: "4px 0 12px", color: "var(--cream)", letterSpacing: ".01em" }}>
-        Reference points
+        VIN etch locations
       </h3>
-      {refs.length === 0 ? (
-        <div className="empty"><h3>No reference points yet</h3><p>Add them once contributions are approved.</p></div>
-      ) : (
-        <div className="ref-points">
-          {refs.map((r) => (
-            <div className="ref-point" key={r.zone}>
-              <div className="rn">{r.zone}</div>
-              <div><b>Reference zone {r.zone}</b><span>{r.description}</span></div>
-              <StatusChip value={r.status} className="mono" />
-              <span className="mono">{r.code}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      <ReferenceZonesManager vehicleId={v.id} refs={refs} />
     </>
   );
 }

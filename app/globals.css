@@ -361,11 +361,18 @@ tbody tr:hover{background:rgba(203,176,120,.04)}
 .kv .k .lab{font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:5px}
 .kv .k .val{font-size:14.5px; font-weight:600; color:var(--cream)}
 .ref-points{display:grid; gap:10px}
-.ref-point{display:flex; align-items:center; gap:14px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card)}
+.ref-point{border:1px solid var(--line); border-radius:var(--radius); background:var(--card); overflow:hidden}
+.ref-point-head{background:none; border:none; font:inherit; color:inherit; text-align:left; cursor:pointer; width:100%; box-sizing:border-box; display:flex; align-items:center; gap:14px; padding:14px 16px}
+.ref-point-head:hover{background:var(--line)}
+.ref-point-open .ref-point-head{border-bottom:1px solid var(--line)}
 .ref-point .rn{width:34px; height:34px; border-radius:3px; border:1px solid var(--line-2); color:var(--tan); display:grid; place-items:center; font-weight:700; font-family:var(--display); flex:0 0 auto}
-.ref-point b{font-size:14px; display:block; color:var(--cream)}
-.ref-point span{font-size:12px; color:var(--muted)}
-.ref-point .mono{margin-left:auto; font-size:11px; color:var(--muted)}
+.ref-point-head b{font-size:14px; display:block; color:var(--cream)}
+.ref-point-head span{font-size:12px; color:var(--muted)}
+.ref-point-head .mono{margin-left:auto; font-size:11px; color:var(--muted)}
+.ref-point-body{padding:16px; display:flex; flex-direction:column; gap:12px}
+.ref-point-body p{font-size:13px; color:var(--muted); line-height:1.5; margin:0}
+.ref-point-img{width:100%; max-height:240px; object-fit:contain; border-radius:4px; background:rgba(0,0,0,.2)}
+.ref-point-img-empty{display:grid; place-items:center; height:120px; border:1px dashed var(--line-2); color:var(--muted); font-size:12px; font-family:var(--mono)}
 .callout{display:flex; gap:12px; padding:15px 17px; border:1px solid var(--line); border-left:2px solid var(--tan); background:var(--ink-2); color:var(--cream-dim); font-size:13.5px; margin:16px 0}
 .callout svg{flex:0 0 auto; color:var(--tan); margin-top:1px}
 

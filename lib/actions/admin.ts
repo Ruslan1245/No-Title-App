@@ -95,7 +95,7 @@ export async function moderateSubmission(
   // Approving a submission with an attached photo publishes it as the
   // vehicle's official reference image — visible to every investigator.
   if (decision === "approved") {
-    const { data: sub } = await supabase.from("submissions").select("vehicle_id").eq("id", id).single();
+    const { data: sub } = await supabase.from("submissions").select("vehicle_id, description, vin").eq("id", id).single();
     const { data: img } = await supabase
       .from("submission_images")
       .select("image_path")
@@ -107,8 +107,34 @@ export async function moderateSubmission(
         .from("vehicles")
         .update({ image_path: img.image_path, updated_at: new Date().toISOString() })
         .eq("id", sub.vehicle_id);
+
+      // The submitted VIN etch-location photo + description also becomes a
+      // new, immediately-published reference zone for that vehicle — this
+      // is how investigator contributions reach the "VIN etch locations"
+      // list every active member sees on the vehicle detail page.
+      const { data: existingRefs } = await supabase
+        .from("vehicle_references")
+        .select("zone_label")
+        .eq("vehicle_id", sub.vehicle_id);
+      const used = new Set((existingRefs || []).map((r) => r.zone_label));
+      let nextZone = "A";
+      for (let i = 0; i < 26; i++) {
+        const letter = String.fromCharCode(65 + i);
+        if (!used.has(letter)) { nextZone = letter; break; }
+      }
+      await supabase.from("vehicle_references").insert({
+        vehicle_id: sub.vehicle_id,
+        zone_label: nextZone,
+        ref_code: sub.vin || null,
+        description: sub.description || null,
+        image_path: img.image_path,
+        status: "published",
+        created_by: user.id,
+      });
+
       revalidatePath("/search");
       revalidatePath(`/vehicles/${sub.vehicle_id}`);
+      revalidatePath(`/admin/vehicles/${sub.vehicle_id}`);
       revalidatePath("/admin/vehicles");
     }
   }

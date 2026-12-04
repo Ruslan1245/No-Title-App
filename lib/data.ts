@@ -63,14 +63,18 @@ export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]
     const { data, error } = await q.order("make").order("model");
     if (error || !data) throw error;
 
-    // refs counts
+    // refs counts — only zones an investigator would actually see on the
+    // detail page count here: published, and with a photo attached (an
+    // empty placeholder zone isn't a real reference point yet).
     const ids = data.map((r) => r.id);
     const counts: Record<string, number> = {};
     if (ids.length) {
       const { data: refs } = await supabase
         .from("vehicle_references")
         .select("vehicle_id")
-        .in("vehicle_id", ids);
+        .in("vehicle_id", ids)
+        .eq("status", "published")
+        .not("image_path", "is", null);
       (refs || []).forEach((r) => { counts[r.vehicle_id] = (counts[r.vehicle_id] || 0) + 1; });
     }
     return Promise.all(data.map(async (r) => ({
@@ -90,7 +94,7 @@ export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]
   }
 }
 
-export type RefPoint = { zone: string; description: string; code: string };
+export type RefPoint = { id: string; zone: string; description: string; code: string; imageUrl?: string };
 
 export async function getVehicleWithRefs(
   id: string
@@ -102,6 +106,7 @@ export async function getVehicleWithRefs(
     return {
       vehicle: v,
       refs: zones.map((z, i) => ({
+        id: z,
         zone: z,
         description: "Demonstration placeholder — no real location shown",
         code: `REF·${z}${i + 1}`,
@@ -113,10 +118,17 @@ export async function getVehicleWithRefs(
     const supabase = createClient();
     const { data: r, error } = await supabase.from("vehicles").select("*").eq("id", id).single();
     if (error || !r) return null;
+    // Only published zones with a photo attached are shown here — draft
+    // zones are admin-only (same published-gate as the vehicle record
+    // itself, see veh_read RLS), and an empty zone with no photo yet isn't
+    // a real reference point — no point showing investigators an empty
+    // dropdown for it.
     const { data: refs } = await supabase
       .from("vehicle_references")
       .select("*")
       .eq("vehicle_id", id)
+      .eq("status", "published")
+      .not("image_path", "is", null)
       .order("zone_label");
     const vehicle: Vehicle = {
       id: r.id, make: r.make, model: r.model, year: r.year,
@@ -128,11 +140,13 @@ export async function getVehicleWithRefs(
     };
     return {
       vehicle,
-      refs: (refs || []).map((x, i) => ({
+      refs: await Promise.all((refs || []).map(async (x, i) => ({
+        id: x.id,
         zone: x.zone_label || String.fromCharCode(65 + i),
-        description: x.description || "Demonstration placeholder — no real location shown",
+        description: x.description || "",
         code: x.ref_code || `REF·${i + 1}`,
-      })),
+        imageUrl: await getVehicleImageUrl(x.image_path),
+      }))),
     };
   } catch {
     return null;

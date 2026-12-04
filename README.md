@@ -27,6 +27,10 @@ npm run dev                  # http://localhost:3000 — demo mode, no setup nee
      a pending `verification_requests` row whenever someone registers
    - `supabase/migrations/0003_membership_admin_write.sql` — lets admins activate/cancel
      `memberships` rows; without it, approving a user never grants vehicle access
+   - `supabase/migrations/0004_refs_read_published_only.sql` — hides draft reference
+     (VIN etch-location) zones from investigators, same published-gate as vehicles
+   - `supabase/migrations/0005_vin_columns.sql` — adds `vehicles.vin` / `submissions.vin`,
+     columns the app already reads/writes but that were missing from migrations
    - `supabase/seed.sql` — 18 fictional vehicles + placeholder reference points
 4. Create the two demo accounts (investigator + admin), auto-approved and ready to sign in:
    ```bash

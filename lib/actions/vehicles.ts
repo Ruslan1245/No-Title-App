@@ -79,6 +79,17 @@ export async function createVehicle(input: VehicleInput): Promise<ActionResult> 
     if (path) await supabase.from("vehicles").update({ image_path: path }).eq("id", data.id);
   }
 
+  // Every vehicle ships with one default reference zone ("A") so there is
+  // always a place to attach the VIN etch-location photo/description from —
+  // admins fill it in (or add more zones) from the vehicle detail page.
+  await supabase.from("vehicle_references").insert({
+    vehicle_id: data.id,
+    zone_label: "A",
+    ref_code: input.vin.trim().toUpperCase() || null,
+    status: input.status,
+    created_by: user.id,
+  });
+
   await supabase.from("audit_logs").insert({ actor: user.id, action: "vehicle_created", target: data.id });
 
   revalidatePath("/admin/vehicles");
