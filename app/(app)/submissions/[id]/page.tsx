@@ -29,13 +29,13 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
 
       <div className="grid g-2" style={{ alignItems: "start" }}>
         <div className="panel card">
-          <div className="ph"><h3>Submitted photo</h3></div>
+          <div className="ph"><h3>Vehicle photo</h3></div>
           <div className="dossier-img" style={{ aspectRatio: "4/3" }}>
-            {sub.imageUrl ? (
+            {sub.vehiclePhotoUrl ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={sub.imageUrl} alt={sub.vehicle} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-                <ImageLightbox src={sub.imageUrl} alt={sub.vehicle} />
+                <img src={sub.vehiclePhotoUrl} alt={sub.vehicle} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                <ImageLightbox src={sub.vehiclePhotoUrl} alt={sub.vehicle} />
               </>
             ) : (
               <ImageIcon size={48} sw={1.5} />
@@ -79,6 +79,34 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="panel card" style={{ marginTop: 16 }}>
+        <div className="ph"><h3>VIN etch-location photos ({sub.photos.length})</h3></div>
+        {sub.photos.length === 0 ? (
+          <p style={{ color: "var(--muted)", fontSize: 13 }}>No zone photos attached to this contribution.</p>
+        ) : (
+          <div className="grid g-2">
+            {sub.photos.map((photo, i) => (
+              <div key={i}>
+                <div className="dossier-img" style={{ aspectRatio: "4/3" }}>
+                  {photo.imageUrl ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.imageUrl} alt={sub.vehicle} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                      <ImageLightbox src={photo.imageUrl} alt={sub.vehicle} />
+                    </>
+                  ) : (
+                    <ImageIcon size={48} sw={1.5} />
+                  )}
+                </div>
+                <p style={{ color: "var(--muted)", fontSize: 12.5, marginTop: 8 }}>
+                  Zone {String.fromCharCode(65 + i)}: {photo.description || "No location note provided."}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

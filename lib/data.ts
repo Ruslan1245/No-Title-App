@@ -219,6 +219,8 @@ export async function getMySubmissions(): Promise<MySubmission[]> {
   }
 }
 
+export type SubmissionPhoto = { imageUrl?: string; description: string };
+
 export type SubmissionDetail = {
   id: string;
   title: string;
@@ -230,7 +232,8 @@ export type SubmissionDetail = {
   status: string;
   feedback: string;
   quality: number | null;
-  imageUrl?: string;
+  vehiclePhotoUrl?: string;
+  photos: SubmissionPhoto[];
   vin: string;
 };
 
@@ -241,7 +244,7 @@ export async function getMySubmissionDetail(id: string): Promise<SubmissionDetai
     if (!s) return null;
     return {
       id, title: s.t, type: "New reference image", description: "Demonstration submission — no live data connected.",
-      comments: "", vehicle: s.v, date: s.d, status: s.s, feedback: s.fb, quality: null, vin: "",
+      comments: "", vehicle: s.v, date: s.d, status: s.s, feedback: s.fb, quality: null, vin: "", photos: [],
     };
   }
 
@@ -252,18 +255,17 @@ export async function getMySubmissionDetail(id: string): Promise<SubmissionDetai
 
     const { data: r, error } = await supabase
       .from("submissions")
-      .select("id, title, type, description, comments, status, reviewer_feedback, quality_score, created_at, vin, vehicles(make, model, year)")
+      .select("id, title, type, description, comments, status, reviewer_feedback, quality_score, created_at, vin, photo_path, vehicles(make, model, year)")
       .eq("id", id)
       .eq("user_id", user.id)
       .single();
     if (error || !r) return null;
 
-    const { data: img } = await supabase
+    const { data: images } = await supabase
       .from("submission_images")
-      .select("image_path")
+      .select("image_path, description")
       .eq("submission_id", id)
-      .limit(1)
-      .maybeSingle();
+      .order("id");
 
     type VehicleRow = { make: string; model: string; year: number };
     const oneOrFirst = <T,>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
@@ -280,7 +282,11 @@ export async function getMySubmissionDetail(id: string): Promise<SubmissionDetai
       status: SUB_STATUS_LABEL[r.status] || r.status,
       feedback: r.reviewer_feedback || "—",
       quality: r.quality_score,
-      imageUrl: await getVehicleImageUrl(img?.image_path),
+      vehiclePhotoUrl: await getVehicleImageUrl(r.photo_path),
+      photos: await Promise.all((images || []).map(async (img) => ({
+        imageUrl: await getVehicleImageUrl(img.image_path),
+        description: img.description || "",
+      }))),
       vin: r.vin || "—",
     };
   } catch {

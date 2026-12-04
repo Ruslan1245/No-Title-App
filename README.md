@@ -31,6 +31,10 @@ npm run dev                  # http://localhost:3000 — demo mode, no setup nee
      (VIN etch-location) zones from investigators, same published-gate as vehicles
    - `supabase/migrations/0005_vin_columns.sql` — adds `vehicles.vin` / `submissions.vin`,
      columns the app already reads/writes but that were missing from migrations
+   - `supabase/migrations/0006_submission_images_description.sql` — per-photo location
+     note, needed since one contribution can now attach several VIN etch-location photos
+   - `supabase/migrations/0007_submission_photo_path.sql` — separate column for a
+     submission's general vehicle photo, distinct from its VIN etch-location zone photos
    - `supabase/seed.sql` — 18 fictional vehicles + placeholder reference points
 4. Create the two demo accounts (investigator + admin), auto-approved and ready to sign in:
    ```bash

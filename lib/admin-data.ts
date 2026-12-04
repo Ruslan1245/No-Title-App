@@ -144,25 +144,13 @@ export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
   const supabase = createClient();
   const { data } = await supabase
     .from("submissions")
-    .select("id, status, quality_score, created_at, vin, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
+    .select("id, status, quality_score, created_at, vin, photo_path, vehicles(make, model, year), profiles(first_name, last_name, agency_name)")
     .eq("status", "pending_review")
     .order("created_at", { ascending: false });
   if (!data) return [];
 
   type VehicleRow = { make: string; model: string; year: number };
   type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null };
-
-  const ids = data.map((r) => r.id);
-  const imagePathById = new Map<string, string>();
-  if (ids.length) {
-    const { data: images } = await supabase
-      .from("submission_images")
-      .select("submission_id, image_path")
-      .in("submission_id", ids);
-    (images || []).forEach((img) => {
-      if (img.image_path && !imagePathById.has(img.submission_id)) imagePathById.set(img.submission_id, img.image_path);
-    });
-  }
 
   return Promise.all(data.map(async (r) => {
     const v = oneOrFirst<VehicleRow>(r.vehicles as unknown as VehicleRow | VehicleRow[]);
@@ -175,7 +163,7 @@ export async function getAdminSubmissions(): Promise<AdminSubmissionRow[]> {
       date: fmtDate(r.created_at),
       quality: r.quality_score,
       status: "Pending",
-      imageUrl: await getVehicleImageUrl(imagePathById.get(r.id)),
+      imageUrl: await getVehicleImageUrl(r.photo_path),
       vin: r.vin || "—",
     };
   }));
@@ -228,6 +216,8 @@ export async function getAdminVehicles(): Promise<Vehicle[]> {
   })));
 }
 
+export type AdminSubmissionPhoto = { imageUrl?: string; description: string };
+
 export type AdminSubmissionDetail = {
   id: string;
   vehicleLabel: string;
@@ -239,7 +229,8 @@ export type AdminSubmissionDetail = {
   comments: string;
   quality: number | null;
   status: string;
-  imageUrl?: string;
+  vehiclePhotoUrl?: string;
+  photos: AdminSubmissionPhoto[];
   userAvatarUrl?: string;
   vin: string;
 };
@@ -260,7 +251,7 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
     return {
       id, vehicleLabel: m.v, userName: m.u, agency: m.ag, date: m.d,
       type: "New reference image", description: "Demonstration submission — no live data connected.",
-      comments: "", quality: m.q, status: m.s, vin: "",
+      comments: "", quality: m.q, status: m.s, vin: "", photos: [],
     };
   }
   if (!(await isCallerAdmin())) return null;
@@ -268,17 +259,16 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
   const supabase = createClient();
   const { data: r, error } = await supabase
     .from("submissions")
-    .select("id, type, description, comments, status, quality_score, created_at, vin, vehicles(make, model, year), profiles(first_name, last_name, agency_name, avatar_path)")
+    .select("id, type, description, comments, status, quality_score, created_at, vin, photo_path, vehicles(make, model, year), profiles(first_name, last_name, agency_name, avatar_path)")
     .eq("id", id)
     .single();
   if (error || !r) return null;
 
-  const { data: img } = await supabase
+  const { data: images } = await supabase
     .from("submission_images")
-    .select("image_path")
+    .select("image_path, description")
     .eq("submission_id", id)
-    .limit(1)
-    .maybeSingle();
+    .order("id");
 
   type VehicleRow = { make: string; model: string; year: number };
   type ProfileRow = { first_name: string | null; last_name: string | null; agency_name: string | null; avatar_path: string | null };
@@ -298,7 +288,11 @@ export async function getAdminSubmissionDetail(id: string): Promise<AdminSubmiss
     status: SUB_STATUS_LABEL[r.status] || r.status,
     userAvatarUrl: await getAvatarUrl(p?.avatar_path),
     vin: r.vin || "—",
-    imageUrl: await getVehicleImageUrl(img?.image_path),
+    vehiclePhotoUrl: await getVehicleImageUrl(r.photo_path),
+    photos: await Promise.all((images || []).map(async (img) => ({
+      imageUrl: await getVehicleImageUrl(img.image_path),
+      description: img.description || "",
+    }))),
   };
 }
 

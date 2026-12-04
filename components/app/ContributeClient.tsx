@@ -18,12 +18,18 @@ const SCORE = Math.round(METRICS.reduce((a, m) => a + m.v, 0) / METRICS.length);
 const CIRC = 251;
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
+type PhotoRow = { id: string; file: File | null; previewUrl: string | null; description: string };
+let rowSeq = 0;
+const newRow = (): PhotoRow => ({ id: `row-${++rowSeq}`, file: null, previewUrl: null, description: "" });
+const ZONE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
 export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<PhotoRow[]>([newRow()]);
 
   const [ran, setRan] = useState(false);
   const [animScore, setAnimScore] = useState(0);
@@ -47,6 +53,33 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
     setFile(f);
     setPreviewUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(f); });
     runQuality();
+  }
+
+  function onPhotoFileChange(rowId: string, e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setPhotos((rows) => rows.map((r) => {
+      if (r.id !== rowId) return r;
+      if (r.previewUrl) URL.revokeObjectURL(r.previewUrl);
+      return { ...r, file: f, previewUrl: URL.createObjectURL(f) };
+    }));
+    runQuality();
+  }
+
+  function addPhotoRow() {
+    setPhotos((rows) => [...rows, newRow()]);
+  }
+
+  function removePhotoRow(rowId: string) {
+    setPhotos((rows) => {
+      const row = rows.find((r) => r.id === rowId);
+      if (row?.previewUrl) URL.revokeObjectURL(row.previewUrl);
+      return rows.filter((r) => r.id !== rowId);
+    });
+  }
+
+  function setPhotoDescription(rowId: string, description: string) {
+    setPhotos((rows) => rows.map((r) => (r.id === rowId ? { ...r, description } : r)));
   }
 
   function runQuality() {
@@ -74,6 +107,10 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
     fd.append("vin", vin);
     fd.append("qualityScore", String(ran ? SCORE : 0));
     if (file) fd.append("file", file);
+    photos.filter((p) => p.file).forEach((p) => {
+      fd.append("photoFile", p.file as File);
+      fd.append("photoDescription", p.description);
+    });
     const res = await createSubmission(fd);
     setSubmitting(false);
     if ("error" in res) { toast(res.error); return; }
@@ -135,7 +172,7 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
             <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="field">
-            <label>Reference image</label>
+            <label>Vehicle photo</label>
             <input ref={fileInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onFileChange} />
             <div className="uploader" onClick={() => fileInputRef.current?.click()}>
               {previewUrl ? (
@@ -149,6 +186,66 @@ export function ContributeClient({ vehicles }: { vehicles: Vehicle[] }) {
                 {file ? "Runs an automatic quality check" : "JPG or PNG · runs a quality check on upload"}
               </p>
             </div>
+          </div>
+          <div className="field">
+            <label>VIN etch-location photos <span style={{ color: "var(--muted)", fontWeight: 400 }}>(optional)</span></label>
+            <p style={{ color: "var(--muted)", fontSize: 12, marginTop: -4, marginBottom: 10, fontFamily: "var(--mono)" }}>
+              One photo per spot where the VIN is etched into the frame. Each approved photo becomes its own reference zone (A, B, C…) that every investigator can see.
+            </p>
+            <div style={{ display: "grid", gap: 12 }}>
+              {photos.map((row, i) => {
+                const fileInputId = `photo-file-${row.id}`;
+                return (
+                  <div key={row.id} className="card" style={{ padding: 14, border: "1px solid var(--line)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                      <div className="rn" style={{ width: 28, height: 28, fontSize: 13 }}>{ZONE_LETTERS[i] || "?"}</div>
+                      <b style={{ fontSize: 13, color: "var(--cream)" }}>Zone {ZONE_LETTERS[i] || i + 1}</b>
+                      {photos.length > 1 ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ marginLeft: "auto" }}
+                          onClick={() => removePhotoRow(row.id)}
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                    <input
+                      id={fileInputId}
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={(e) => onPhotoFileChange(row.id, e)}
+                    />
+                    <div className="uploader" onClick={() => document.getElementById(fileInputId)?.click()}>
+                      {row.previewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={row.previewUrl} alt="Selected reference" style={{ maxWidth: 160, maxHeight: 120, borderRadius: 4, marginBottom: 10, objectFit: "cover" }} />
+                      ) : (
+                        <div className="ic"><Upload size={22} /></div>
+                      )}
+                      <b>{row.file ? row.file.name : "Tap to add a photo"}</b>
+                      <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 4, fontFamily: "var(--mono)", letterSpacing: ".03em" }}>
+                        {row.file ? "Runs an automatic quality check" : "JPG or PNG · runs a quality check on upload"}
+                      </p>
+                    </div>
+                    <input
+                      className="input"
+                      style={{ marginTop: 10 }}
+                      placeholder="Where exactly is the VIN etched here? e.g. stamped under the rear bumper mount"
+                      value={row.description}
+                      onChange={(e) => setPhotoDescription(row.id, e.target.value)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            {photos.length < ZONE_LETTERS.length ? (
+              <button type="button" className="btn btn-soft btn-sm" style={{ marginTop: 10 }} onClick={addPhotoRow}>
+                + Add another photo
+              </button>
+            ) : null}
           </div>
           <div className="field">
             <label>Additional comments</label>
