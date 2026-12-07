@@ -2,11 +2,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Eye, Check, Ban } from "@/components/ui/icons";
+import { Search, Eye, Check, Ban, Trash } from "@/components/ui/icons";
 import { DemoButton } from "@/components/app/DemoButton";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useToast } from "@/components/ui/Toast";
-import { approveUser, suspendUser } from "@/lib/actions/admin";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { approveUser, suspendUser, deleteUser } from "@/lib/actions/admin";
 import type { AdminUserRow } from "@/lib/admin-data";
 
 function initialsOf(name: string) {
@@ -19,6 +20,9 @@ export function UsersClient({ users }: { users: AdminUserRow[] }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<AdminUserRow | null>(null);
+  const [deleteError, setDeleteError] = useState<string | undefined>();
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
@@ -41,6 +45,18 @@ export function UsersClient({ users }: { users: AdminUserRow[] }) {
     setBusyId(null);
     if ("error" in res) toast(res.error);
     else { toast("User suspended"); router.refresh(); }
+  }
+
+  async function handleDeleteConfirm() {
+    if (!deleting) return;
+    setDeleteSubmitting(true);
+    setDeleteError(undefined);
+    const res = await deleteUser(deleting.id);
+    setDeleteSubmitting(false);
+    if ("error" in res) { setDeleteError(res.error); return; }
+    toast("User deleted");
+    setDeleting(null);
+    router.refresh();
   }
 
   return (
@@ -103,6 +119,9 @@ export function UsersClient({ users }: { users: AdminUserRow[] }) {
                     <button title="Suspend" className="" onClick={() => handleSuspend(u.id)} disabled={busyId === u.id}>
                       <Ban size={14} />
                     </button>
+                    <button title="Delete" className="btn-danger" onClick={() => { setDeleteError(undefined); setDeleting(u); }} disabled={busyId === u.id}>
+                      <Trash size={14} />
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -110,6 +129,25 @@ export function UsersClient({ users }: { users: AdminUserRow[] }) {
           </tbody>
         </table>
       </div>
+
+      {deleting ? (
+        <ConfirmDialog
+          title="Delete user"
+          message={
+            <>
+              Permanently delete <b style={{ color: "var(--cream)" }}>{deleting.name}</b> ({deleting.email})?
+              This removes their account entirely — their submissions, verification history and membership go with
+              it, and they&rsquo;ll need to register again from scratch to regain access. This cannot be undone.
+            </>
+          }
+          confirmLabel="Delete user"
+          danger
+          submitting={deleteSubmitting}
+          error={deleteError}
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => setDeleting(null)}
+        />
+      ) : null}
     </>
   );
 }

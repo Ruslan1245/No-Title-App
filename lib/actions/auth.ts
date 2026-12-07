@@ -25,11 +25,18 @@ export async function registerAction(formData: FormData) {
   }
 
   const supabase = createClient();
+  const siteUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
   const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { first_name: firstName, last_name: lastName, agency_name: agencyName, role_title: roleTitle },
+      // Without this, Supabase falls back to the project's dashboard "Site
+      // URL" for the confirmation-email link — which is what was sending
+      // every confirmation link to localhost regardless of where the app
+      // is actually deployed. Also requires this URL to be added to the
+      // Supabase project's Redirect URLs allow-list, or it's ignored.
+      emailRedirectTo: `${siteUrl}/login?confirmed=1`,
     },
   });
 

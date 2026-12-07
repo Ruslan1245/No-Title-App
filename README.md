@@ -35,6 +35,11 @@ npm run dev                  # http://localhost:3000 — demo mode, no setup nee
      note, needed since one contribution can now attach several VIN etch-location photos
    - `supabase/migrations/0007_submission_photo_path.sql` — separate column for a
      submission's general vehicle photo, distinct from its VIN etch-location zone photos
+   - `supabase/migrations/0008_user_deletion_cascades.sql` — lets "delete user" actually
+     complete: loosens FKs so deleting a profile doesn't get blocked by their own activity
+   - `supabase/migrations/0009_require_confirmed_email.sql` — a `profiles` /
+     `verification_requests` row is only created once the user confirms their email,
+     so admins never see an unconfirmed signup in the Verification queue
    - `supabase/seed.sql` — 18 fictional vehicles + placeholder reference points
 4. Create the two demo accounts (investigator + admin), auto-approved and ready to sign in:
    ```bash
@@ -46,12 +51,25 @@ npm run dev                  # http://localhost:3000 — demo mode, no setup nee
 5. Restart `npm run dev`. The app now reads/writes the real database — registration
    creates a real pending account, login enforces verification + role gating via
    `middleware.ts`, and vehicle search/dossier pages query Postgres (RLS-guarded).
+6. Set `APP_URL` to this deployment's real URL (e.g. `https://your-app.vercel.app`,
+   `http://localhost:3000` for local dev) — `registerAction` uses it to build the
+   confirmation-email link, so this is also what fixes "the email link points at
+   localhost" if it's currently wrong. Then, in the Supabase dashboard:
+   - **Authentication → URL Configuration**: set **Site URL** to the production URL,
+     and add both the production URL and `http://localhost:3000` (each with `/**`) to
+     **Redirect URLs** — Supabase silently ignores `emailRedirectTo` for any URL not
+     on this allow-list.
+   - **Authentication → Email Templates → Confirm signup**: optionally paste in
+     `supabase/email-templates/confirm-signup.html` for a dark/gold template that
+     matches the app instead of Supabase's generic default.
 
 ## Deploying
 
 1. Push this repo to GitHub.
 2. Import it in [Vercel](https://vercel.com/new).
-3. Add the same variables from `.env.local` to the Vercel project (Settings → Environment Variables).
+3. Add the same variables from `.env.local` to the Vercel project (Settings → Environment
+   Variables) — including `APP_URL` set to the real `https://<project>.vercel.app` URL,
+   not `http://localhost:3000`.
 4. Deploy. No build config needed — it's a standard Next.js app.
 
 ## Compliance posture (see `files/NTMC-fullstack-handoff.md` for the full spec)

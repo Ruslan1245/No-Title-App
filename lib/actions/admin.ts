@@ -182,3 +182,33 @@ export async function suspendUser(userId: string): Promise<ActionResult> {
   revalidatePath("/admin/users");
   return { ok: true };
 }
+
+export async function deleteUser(userId: string): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { error: "Connect a database first." };
+  const { supabase, user, isAdmin } = await requireAdmin();
+  if (!isAdmin || !user) return { error: "Admin access required." };
+
+  if (userId === user.id) return { error: "You can't delete your own account." };
+
+  const { data: target } = await supabase.from("profiles").select("role").eq("id", userId).single();
+  if (target?.role === "admin") {
+    const { count } = await supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
+    if ((count || 0) <= 1) return { error: "Can't delete the only remaining admin." };
+  }
+
+  // Audit entry first — deleting the auth user cascades to `profiles`, so
+  // there'd be nothing left to look up afterwards. `audit_logs.target` is a
+  // plain text column (no FK), so it survives the deletion untouched.
+  await supabase.from("audit_logs").insert({ actor: user.id, action: "user_deleted", target: userId });
+
+  const admin = createAdminClient();
+  // Best-effort — an avatar that never existed shouldn't block the deletion.
+  await admin.storage.from("avatars").remove([`${userId}.jpg`, `${userId}.jpeg`, `${userId}.png`, `${userId}.webp`]);
+
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/verification");
+  return { ok: true };
+}
