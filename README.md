@@ -11,7 +11,7 @@ Next.js 14 (App Router) · React · TypeScript · Tailwind · Supabase (Postgres
 PWA-ready manifest · Vercel hosting.
   
 ## Quick start
-```bash 
+```bash
 npm install
 npm run dev                  # http://localhost:3000 — demo mode, no setup needed
 ```
