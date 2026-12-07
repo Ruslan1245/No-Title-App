@@ -1,4 +1,4 @@
-# NTMC — Investigator Portal (Next.js) 
+# NTMC — Investigator Portal (Next.js)
  
 Full-stack rebuild of the NTMC investigator-portal prototype: all 20 screens ported
 1:1 to React (App Router), with real Supabase auth, Postgres + RLS, and live
