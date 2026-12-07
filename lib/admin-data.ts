@@ -87,7 +87,7 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
 }
 
 export type AdminUserVehicle = { id: string; label: string; status: string; updated: string; imageUrl?: string };
-export type AdminUserSubmission = { id: string; vehicleLabel: string; status: string; date: string };
+export type AdminUserSubmission = { id: string; vehicleLabel: string; status: string; date: string; imageUrl?: string };
 
 export type AdminUserDetail = {
   id: string;
@@ -138,7 +138,7 @@ export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | 
       .order("updated_at", { ascending: false }),
     supabase
       .from("submissions")
-      .select("id, status, created_at, vehicles(make, model, year)")
+      .select("id, status, created_at, photo_path, vehicles(make, model, year)")
       .eq("user_id", id)
       .order("created_at", { ascending: false }),
   ]);
@@ -168,15 +168,16 @@ export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | 
       updated: updatedLabel(v.updated_at),
       imageUrl: await getVehicleImageUrl(v.image_path),
     }))),
-    submissions: (submissions || []).map((s) => {
+    submissions: await Promise.all((submissions || []).map(async (s) => {
       const v = oneOrFirst<VehicleRow>(s.vehicles as unknown as VehicleRow | VehicleRow[]);
       return {
         id: s.id,
         vehicleLabel: v ? `${v.make} ${v.model} ${v.year}` : "—",
         status: SUB_STATUS_LABEL[s.status] || s.status,
         date: fmtDate(s.created_at),
+        imageUrl: await getVehicleImageUrl(s.photo_path),
       };
-    }),
+    })),
   };
 }
 

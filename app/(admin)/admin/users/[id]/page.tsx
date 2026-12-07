@@ -89,7 +89,14 @@ export default async function AdminUserDetailPage({ params }: { params: { id: st
         <div className="panel card">
           {u.submissions.map((s) => (
             <Link href={`/admin/submissions/${s.id}`} key={s.id} className="list-row" style={{ textDecoration: "none", color: "inherit" }}>
-              <div className="l-ic"><FileIcon size={18} /></div>
+              <div className="l-ic">
+                {s.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.imageUrl} alt="" style={{ width: 32, height: 32, objectFit: "cover", borderRadius: 4 }} />
+                ) : (
+                  <FileIcon size={18} />
+                )}
+              </div>
               <div className="l-main"><b>{s.vehicleLabel}</b><span>{s.date}</span></div>
               <StatusChip value={s.status} />
             </Link>
