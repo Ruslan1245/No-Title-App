@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { sendEmail, approvedEmailHtml } from "@/lib/email";
 
 export type ActionResult = { ok: true } | { error: string };
 
@@ -20,10 +21,12 @@ export async function approveUser(userId: string): Promise<ActionResult> {
   if (!isAdmin || !user) return { error: "Admin access required." };
 
   const now = new Date().toISOString();
-  const { error: profErr } = await supabase
+  const { data: profile, error: profErr } = await supabase
     .from("profiles")
     .update({ verification_status: "approved", verified_at: now })
-    .eq("id", userId);
+    .eq("id", userId)
+    .select("first_name")
+    .single();
   if (profErr) return { error: profErr.message };
 
   await supabase
@@ -46,6 +49,17 @@ export async function approveUser(userId: string): Promise<ActionResult> {
   if (memErr) return { error: memErr.message };
 
   await supabase.from("audit_logs").insert({ actor: user.id, action: "verification_approved", target: userId });
+
+  // Best-effort — a failed notification email shouldn't undo the approval
+  // itself (and requires RESEND_API_KEY + a verified sending domain).
+  const { data: authUser } = await createAdminClient().auth.admin.getUserById(userId);
+  if (authUser?.user?.email) {
+    await sendEmail({
+      to: authUser.user.email,
+      subject: "Your investigator access was approved",
+      html: approvedEmailHtml(profile?.first_name || ""),
+    });
+  }
 
   revalidatePath("/admin/verification");
   revalidatePath("/admin/users");

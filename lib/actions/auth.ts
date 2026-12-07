@@ -36,7 +36,7 @@ export async function registerAction(formData: FormData) {
       // every confirmation link to localhost regardless of where the app
       // is actually deployed. Also requires this URL to be added to the
       // Supabase project's Redirect URLs allow-list, or it's ignored.
-      emailRedirectTo: `${siteUrl}/login?confirmed=1`,
+      emailRedirectTo: `${siteUrl}/verification-pending?confirmed=1`,
     },
   });
 
