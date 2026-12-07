@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Eye, Check, Ban } from "@/components/ui/icons";
 import { DemoButton } from "@/components/app/DemoButton";
@@ -93,9 +94,9 @@ export function UsersClient({ users }: { users: AdminUserRow[] }) {
                 <td>{u.membership === "—" ? <span style={{ color: "var(--muted-2)" }}>—</span> : <span className="chip chip-neutral">{u.membership}</span>}</td>
                 <td>
                   <div className="t-actions">
-                    <DemoButton msg={`Demo — view ${u.name}`} title="View" className="">
+                    <Link href={`/admin/users/${u.id}`} title="View">
                       <Eye size={14} />
-                    </DemoButton>
+                    </Link>
                     <button title="Approve" className="" onClick={() => handleApprove(u.id)} disabled={busyId === u.id}>
                       <Check size={14} sw={2.2} />
                     </button>

@@ -315,8 +315,8 @@ tbody tr:hover{background:rgba(203,176,120,.04)}
 .cell-user b{font-size:13px; display:block; color:var(--cream)}
 .cell-user span{font-size:11.5px; color:var(--muted)}
 .t-actions{display:flex; gap:6px; justify-content:flex-end}
-.t-actions button{width:30px; height:30px; border-radius:3px; border:1px solid var(--line); background:transparent; display:grid; place-items:center; color:var(--muted)}
-.t-actions button:hover{color:var(--tan); border-color:var(--line-2)}
+.t-actions button, .t-actions a{width:30px; height:30px; border-radius:3px; border:1px solid var(--line); background:transparent; display:grid; place-items:center; color:var(--muted)}
+.t-actions button:hover, .t-actions a:hover{color:var(--tan); border-color:var(--line-2)}
 
 .toolbar{display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center}
 .search-input{position:relative; flex:1; min-width:220px}

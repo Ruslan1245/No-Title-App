@@ -86,6 +86,100 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
   }));
 }
 
+export type AdminUserVehicle = { id: string; label: string; status: string; updated: string; imageUrl?: string };
+export type AdminUserSubmission = { id: string; vehicleLabel: string; status: string; date: string };
+
+export type AdminUserDetail = {
+  id: string;
+  name: string;
+  email: string;
+  agency: string;
+  roleTitle: string;
+  role: string;
+  registered: string;
+  verification: string;
+  verifiedAt: string | null;
+  membership: string;
+  membershipPeriodEnd: string | null;
+  avatarUrl?: string;
+  vehicles: AdminUserVehicle[];
+  submissions: AdminUserSubmission[];
+};
+
+export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | null> {
+  if (!isSupabaseConfigured()) {
+    const idx = Number(id);
+    const u = DEMO_USERS[idx];
+    if (!u) return null;
+    return {
+      id, name: u.n, email: u.e, agency: u.ag, roleTitle: "—", role: "investigator",
+      registered: u.d, verification: u.vf, verifiedAt: null, membership: u.mb, membershipPeriodEnd: null,
+      vehicles: [], submissions: [],
+    };
+  }
+  if (!(await isCallerAdmin())) return null;
+
+  const supabase = createClient();
+  const { data: p, error } = await supabase
+    .from("profiles")
+    .select("id, first_name, last_name, agency_name, role_title, role, verification_status, verified_at, created_at, avatar_path, memberships(plan, status, current_period_end)")
+    .eq("id", id)
+    .single();
+  if (error || !p) return null;
+
+  const admin = createAdminClient();
+  const { data: authUser } = await admin.auth.admin.getUserById(id);
+
+  const [{ data: vehicles }, { data: submissions }] = await Promise.all([
+    supabase
+      .from("vehicles")
+      .select("id, make, model, year, status, updated_at, image_path")
+      .eq("created_by", id)
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("submissions")
+      .select("id, status, created_at, vehicles(make, model, year)")
+      .eq("user_id", id)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  type VehicleRow = { make: string; model: string; year: number };
+  const m = oneOrFirst<{ plan: string | null; status: string | null; current_period_end: string | null }>(
+    p.memberships as unknown as { plan: string | null; status: string | null; current_period_end: string | null } | { plan: string | null; status: string | null; current_period_end: string | null }[]
+  );
+
+  return {
+    id: p.id,
+    name: `${p.first_name || ""} ${p.last_name || ""}`.trim() || "—",
+    email: authUser?.user?.email || "—",
+    agency: p.agency_name || "—",
+    roleTitle: p.role_title || "—",
+    role: p.role,
+    registered: fmtDate(p.created_at),
+    verification: VF_LABEL[p.verification_status] || p.verification_status,
+    verifiedAt: p.verified_at ? fmtDate(p.verified_at) : null,
+    membership: m?.status === "active" ? (m.plan === "annual" ? "Annual" : "Monthly") : "—",
+    membershipPeriodEnd: m?.current_period_end ? fmtDate(m.current_period_end) : null,
+    avatarUrl: await getAvatarUrl(p.avatar_path),
+    vehicles: await Promise.all((vehicles || []).map(async (v) => ({
+      id: v.id,
+      label: `${v.make} ${v.model} ${v.year}`,
+      status: v.status === "published" ? "Published" : "Draft",
+      updated: updatedLabel(v.updated_at),
+      imageUrl: await getVehicleImageUrl(v.image_path),
+    }))),
+    submissions: (submissions || []).map((s) => {
+      const v = oneOrFirst<VehicleRow>(s.vehicles as unknown as VehicleRow | VehicleRow[]);
+      return {
+        id: s.id,
+        vehicleLabel: v ? `${v.make} ${v.model} ${v.year}` : "—",
+        status: SUB_STATUS_LABEL[s.status] || s.status,
+        date: fmtDate(s.created_at),
+      };
+    }),
+  };
+}
+
 export async function getAdminVerifications(): Promise<AdminVerifRow[]> {
   if (!isSupabaseConfigured()) {
     return DEMO_VERIF.map((v, i) => ({
