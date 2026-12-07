@@ -55,6 +55,8 @@ export async function addReferenceZone(vehicleId: string, formData: FormData): P
 
   const parsed = parseZoneFormData(formData);
   if ("error" in parsed) return parsed;
+  // A zone with no photo is just an empty placeholder — don't create one.
+  if (!parsed.photo) return { error: "Attach a photo to add a reference zone." };
 
   const { data, error } = await supabase
     .from("vehicle_references")
