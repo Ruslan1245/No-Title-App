@@ -7,6 +7,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { useToast } from "@/components/ui/Toast";
 import { createVehicle, updateVehicle, deleteVehicle } from "@/lib/actions/vehicles";
 import { VehicleFormModal, type VehicleFormValues } from "./VehicleFormModal";
+import { FiltersPopover } from "@/components/ui/FiltersPopover";
 import type { Vehicle } from "@/lib/demo-data";
 
 const EMPTY_FORM: VehicleFormValues = {
@@ -14,6 +15,21 @@ const EMPTY_FORM: VehicleFormValues = {
 };
 
 type ModalState = null | { mode: "add" } | { mode: "edit"; vehicle: Vehicle };
+type SortKey = "newest" | "oldest" | "az";
+
+function sortVehicles(list: Vehicle[], sort: SortKey): Vehicle[] {
+  const arr = [...list];
+  if (sort === "az") {
+    arr.sort((a, b) => (a.make + a.model).localeCompare(b.make + b.model));
+  } else {
+    arr.sort((a, b) => {
+      const at = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const bt = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return sort === "oldest" ? at - bt : bt - at;
+    });
+  }
+  return arr;
+}
 
 export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
@@ -22,6 +38,7 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
+  const [sort, setSort] = useState<SortKey>("newest");
   const [modal, setModal] = useState<ModalState>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | undefined>();
@@ -43,16 +60,18 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
 
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
-    return vehicles.filter(
+    const filtered = vehicles.filter(
       (v) =>
         (!needle || (v.make + " " + v.model).toLowerCase().includes(needle) || (v.vin || "").toLowerCase().includes(needle)) &&
         (!make || v.make === make) &&
         (!model || v.model === model) &&
         (!year || String(v.year) === year)
     );
-  }, [vehicles, q, make, model, year]);
+    return sortVehicles(filtered, sort);
+  }, [vehicles, q, make, model, year, sort]);
 
-  function resetFilters() { setQ(""); setMake(""); setModel(""); setYear(""); }
+  const activeFilterCount = [make, model, year].filter(Boolean).length + (sort !== "newest" ? 1 : 0);
+  function resetFilters() { setMake(""); setModel(""); setYear(""); setSort("newest"); }
   function openAdd() { setFormError(undefined); setModal({ mode: "add" }); }
   function openEdit(v: Vehicle) { setFormError(undefined); setModal({ mode: "edit", vehicle: v }); }
 
@@ -89,19 +108,37 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
           <Search size={16} />
           <input placeholder="Search make, model or VIN…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <select className="select" style={{ width: "auto" }} value={make} onChange={(e) => { setMake(e.target.value); setModel(""); }}>
-          <option value="">Any make</option>
-          {makes.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
-        <select className="select" style={{ width: "auto" }} value={model} onChange={(e) => setModel(e.target.value)}>
-          <option value="">Any model</option>
-          {modelOptions.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
-        <select className="select" style={{ width: "auto" }} value={year} onChange={(e) => setYear(e.target.value)}>
-          <option value="">Any year</option>
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
-        {(q || make || model || year) ? <button className="btn btn-ghost btn-sm" onClick={resetFilters}>Reset</button> : null}
+        <FiltersPopover activeCount={activeFilterCount} onReset={resetFilters}>
+          <div>
+            <label>Make</label>
+            <select className="select" value={make} onChange={(e) => { setMake(e.target.value); setModel(""); }}>
+              <option value="">Any make</option>
+              {makes.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          <div>
+            <label>Model</label>
+            <select className="select" value={model} onChange={(e) => setModel(e.target.value)}>
+              <option value="">Any model</option>
+              {modelOptions.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          <div>
+            <label>Year</label>
+            <select className="select" value={year} onChange={(e) => setYear(e.target.value)}>
+              <option value="">Any year</option>
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
+          <div>
+            <label>Sort by</label>
+            <select className="select" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="newest">Date added — newest first</option>
+              <option value="oldest">Date added — oldest first</option>
+              <option value="az">Make, A–Z</option>
+            </select>
+          </div>
+        </FiltersPopover>
         <DemoButton msg="Demo — CSV import" className="btn btn-soft btn-sm">Import CSV</DemoButton>
         <button className="btn btn-primary btn-sm" onClick={openAdd}>Add vehicle</button>
       </div>

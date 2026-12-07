@@ -14,6 +14,7 @@ function I({ size = 16, sw = 2, children, ...rest }: P & { children: React.React
 
 export const Grid = (p: P) => (<I {...p}><rect x="3" y="3" width="7" height="9" /><rect x="14" y="3" width="7" height="5" /><rect x="14" y="12" width="7" height="9" /><rect x="3" y="16" width="7" height="5" /></I>);
 export const Search = (p: P) => (<I {...p}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></I>);
+export const Filter = (p: P) => (<I {...p}><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" /></I>);
 export const Plus = (p: P) => (<I {...p}><path d="M12 5v14M5 12h14" /></I>);
 export const PlusCircle = (p: P) => (<I {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></I>);
 export const FileIcon = (p: P) => (<I {...p}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></I>);

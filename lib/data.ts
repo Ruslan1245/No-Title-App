@@ -88,6 +88,7 @@ export async function getVehicles(filter: VehicleFilter = {}): Promise<Vehicle[]
       status: r.status === "published" ? "Published" : "Draft",
       imageUrl: await getVehicleImageUrl(r.image_path),
       vin: r.vin || undefined,
+      createdAt: r.created_at,
     })));
   } catch {
     return VEHICLES;
