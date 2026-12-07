@@ -72,6 +72,6 @@ export async function verifyLoginChallengeAction(formData: FormData) {
     .eq("id", user!.id)
     .single();
 
-  if (profile?.verification_status !== "approved") redirect("/verification-pending");
+  if (profile?.verification_status !== "approved") redirect("/verification-pending?confirmed=1");
   redirect(profile?.role === "admin" ? "/admin" : "/dashboard");
 }

@@ -73,7 +73,10 @@ export async function loginAction(formData: FormData) {
     .eq("id", data.user.id)
     .single();
 
-  if (profile?.verification_status !== "approved") redirect("/verification-pending");
+  // A successful sign-in means the email is already confirmed (Supabase
+  // wouldn't have allowed it otherwise) — always show the "under review"
+  // copy here, never the pre-confirmation "check your inbox" one.
+  if (profile?.verification_status !== "approved") redirect("/verification-pending?confirmed=1");
   redirect(profile?.role === "admin" ? "/admin" : "/dashboard");
 }
 

@@ -34,7 +34,7 @@ export async function middleware(req: NextRequest) {
 
   const { data: profile } = await supabase.from("profiles").select("role, verification_status").eq("id", user.id).single();
   if (ADMIN.some((p) => path.startsWith(p)) && profile?.role !== "admin") return NextResponse.redirect(new URL("/dashboard", req.url));
-  if (PROTECTED.some((p) => path.startsWith(p)) && profile?.verification_status !== "approved") return NextResponse.redirect(new URL("/verification-pending", req.url));
+  if (PROTECTED.some((p) => path.startsWith(p)) && profile?.verification_status !== "approved") return NextResponse.redirect(new URL("/verification-pending?confirmed=1", req.url));
   return res;
 }
 
