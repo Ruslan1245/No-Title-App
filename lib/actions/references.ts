@@ -6,14 +6,6 @@ import { VEHICLE_IMAGE_BUCKET } from "@/lib/data";
 
 export type ActionResult = { ok: true; id?: string } | { error: string };
 
-export type ReferenceZoneInput = {
-  zoneLabel: string;
-  refCode: string;
-  description: string;
-  status: "draft" | "published";
-  photo?: File | null;
-};
-
 async function requireAdmin() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -22,12 +14,27 @@ async function requireAdmin() {
   return { supabase, user, isAdmin: profile?.role === "admin" };
 }
 
-function validate(input: ReferenceZoneInput): string | null {
-  if (!input.zoneLabel.trim()) return "Zone label is required.";
-  if (input.status !== "draft" && input.status !== "published") return "Invalid status.";
-  return null;
+type ParsedZoneInput = { zoneLabel: string; refCode: string; description: string; status: "draft" | "published"; photo: File | null };
+
+function parseZoneFormData(formData: FormData): ParsedZoneInput | { error: string } {
+  const zoneLabel = String(formData.get("zoneLabel") || "").trim();
+  const refCode = String(formData.get("refCode") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const status = String(formData.get("status") || "");
+  const photo = formData.get("photo");
+
+  if (!zoneLabel) return { error: "Zone label is required." };
+  if (status !== "draft" && status !== "published") return { error: "Invalid status." };
+
+  return {
+    zoneLabel, refCode, description, status,
+    photo: photo instanceof File && photo.size > 0 ? photo : null,
+  };
 }
 
+// Server Actions can't accept a File nested inside a plain object argument —
+// only FormData (or a bare File) serializes reliably across the RSC boundary.
+// Callers build a FormData from the form's values instead of passing them directly.
 async function uploadRefPhoto(
   supabase: ReturnType<typeof createClient>,
   refId: string,
@@ -41,30 +48,30 @@ async function uploadRefPhoto(
   return error ? null : path;
 }
 
-export async function addReferenceZone(vehicleId: string, input: ReferenceZoneInput): Promise<ActionResult> {
+export async function addReferenceZone(vehicleId: string, formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { error: "Connect a database first." };
   const { supabase, user, isAdmin } = await requireAdmin();
   if (!isAdmin || !user) return { error: "Admin access required." };
 
-  const err = validate(input);
-  if (err) return { error: err };
+  const parsed = parseZoneFormData(formData);
+  if ("error" in parsed) return parsed;
 
   const { data, error } = await supabase
     .from("vehicle_references")
     .insert({
       vehicle_id: vehicleId,
-      zone_label: input.zoneLabel.trim().toUpperCase(),
-      ref_code: input.refCode.trim() || null,
-      description: input.description.trim() || null,
-      status: input.status,
+      zone_label: parsed.zoneLabel.toUpperCase(),
+      ref_code: parsed.refCode || null,
+      description: parsed.description || null,
+      status: parsed.status,
       created_by: user.id,
     })
     .select("id")
     .single();
   if (error || !data) return { error: error?.message || "Could not create reference zone." };
 
-  if (input.photo) {
-    const path = await uploadRefPhoto(supabase, data.id, input.photo);
+  if (parsed.photo) {
+    const path = await uploadRefPhoto(supabase, data.id, parsed.photo);
     if (path) await supabase.from("vehicle_references").update({ image_path: path }).eq("id", data.id);
   }
 
@@ -78,28 +85,28 @@ export async function addReferenceZone(vehicleId: string, input: ReferenceZoneIn
 export async function updateReferenceZone(
   id: string,
   vehicleId: string,
-  input: ReferenceZoneInput
+  formData: FormData
 ): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { error: "Connect a database first." };
   const { supabase, user, isAdmin } = await requireAdmin();
   if (!isAdmin || !user) return { error: "Admin access required." };
 
-  const err = validate(input);
-  if (err) return { error: err };
+  const parsed = parseZoneFormData(formData);
+  if ("error" in parsed) return parsed;
 
   const { error } = await supabase
     .from("vehicle_references")
     .update({
-      zone_label: input.zoneLabel.trim().toUpperCase(),
-      ref_code: input.refCode.trim() || null,
-      description: input.description.trim() || null,
-      status: input.status,
+      zone_label: parsed.zoneLabel.toUpperCase(),
+      ref_code: parsed.refCode || null,
+      description: parsed.description || null,
+      status: parsed.status,
     })
     .eq("id", id);
   if (error) return { error: error.message };
 
-  if (input.photo) {
-    const path = await uploadRefPhoto(supabase, id, input.photo);
+  if (parsed.photo) {
+    const path = await uploadRefPhoto(supabase, id, parsed.photo);
     if (path) await supabase.from("vehicle_references").update({ image_path: path }).eq("id", id);
   }
 

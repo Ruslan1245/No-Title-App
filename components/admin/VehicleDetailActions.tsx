@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { updateVehicle, deleteVehicle } from "@/lib/actions/vehicles";
-import { VehicleFormModal, type VehicleFormValues } from "./VehicleFormModal";
+import { VehicleFormModal, vehicleValuesToFormData, type VehicleFormValues } from "./VehicleFormModal";
 import type { Vehicle } from "@/lib/demo-data";
 
 export function VehicleDetailActions({ vehicle }: { vehicle: Vehicle }) {
@@ -14,12 +14,9 @@ export function VehicleDetailActions({ vehicle }: { vehicle: Vehicle }) {
   const [error, setError] = useState<string | undefined>();
 
   async function handleSubmit(values: VehicleFormValues) {
-    const yearNum = parseInt(values.year, 10);
     setSubmitting(true);
     setError(undefined);
-    const res = await updateVehicle(vehicle.id, {
-      make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin, photo: values.photo,
-    });
+    const res = await updateVehicle(vehicle.id, vehicleValuesToFormData(values));
     setSubmitting(false);
     if ("error" in res) { setError(res.error); return; }
     toast("Vehicle updated");

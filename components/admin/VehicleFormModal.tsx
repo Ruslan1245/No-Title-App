@@ -12,6 +12,20 @@ export type VehicleFormValues = {
   photo: File | null;
 };
 
+// Server Actions can't accept a File nested inside a plain object argument —
+// only FormData (or a bare File) serializes reliably across the RSC boundary.
+export function vehicleValuesToFormData(values: VehicleFormValues): FormData {
+  const fd = new FormData();
+  fd.append("make", values.make);
+  fd.append("model", values.model);
+  fd.append("year", values.year);
+  fd.append("bodyStyle", values.bodyStyle);
+  fd.append("status", values.status);
+  fd.append("vin", values.vin);
+  if (values.photo) fd.append("photo", values.photo);
+  return fd;
+}
+
 const SCORE = 86; // simulated quality score, shown once a photo is attached
 
 export function VehicleFormModal({

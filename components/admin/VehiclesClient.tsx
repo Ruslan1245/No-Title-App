@@ -6,7 +6,7 @@ import { DemoButton } from "@/components/app/DemoButton";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useToast } from "@/components/ui/Toast";
 import { createVehicle, updateVehicle, deleteVehicle } from "@/lib/actions/vehicles";
-import { VehicleFormModal, type VehicleFormValues } from "./VehicleFormModal";
+import { VehicleFormModal, vehicleValuesToFormData, type VehicleFormValues } from "./VehicleFormModal";
 import { FiltersPopover } from "@/components/ui/FiltersPopover";
 import type { Vehicle } from "@/lib/demo-data";
 
@@ -76,11 +76,10 @@ export function VehiclesClient({ vehicles }: { vehicles: Vehicle[] }) {
   function openEdit(v: Vehicle) { setFormError(undefined); setModal({ mode: "edit", vehicle: v }); }
 
   async function handleSubmit(values: VehicleFormValues) {
-    const yearNum = parseInt(values.year, 10);
-    const input = { make: values.make, model: values.model, year: yearNum, bodyStyle: values.bodyStyle, status: values.status, vin: values.vin, photo: values.photo };
+    const fd = vehicleValuesToFormData(values);
     setSubmitting(true);
     setFormError(undefined);
-    const res = modal && modal.mode === "edit" ? await updateVehicle(modal.vehicle.id, input) : await createVehicle(input);
+    const res = modal && modal.mode === "edit" ? await updateVehicle(modal.vehicle.id, fd) : await createVehicle(fd);
     setSubmitting(false);
     if ("error" in res) { setFormError(res.error); return; }
     toast(modal && modal.mode === "edit" ? "Vehicle updated" : "Vehicle added");

@@ -16,6 +16,16 @@ function nextZoneLabel(refs: { zone: string }[]): string {
   return "A";
 }
 
+function toFormData(values: ReferenceZoneFormValues): FormData {
+  const fd = new FormData();
+  fd.append("zoneLabel", values.zoneLabel);
+  fd.append("refCode", values.refCode);
+  fd.append("description", values.description);
+  fd.append("status", values.status);
+  if (values.photo) fd.append("photo", values.photo);
+  return fd;
+}
+
 export function ReferenceZonesManager({ vehicleId, refs }: { vehicleId: string; refs: AdminRefPoint[] }) {
   const router = useRouter();
   const toast = useToast();
@@ -28,7 +38,7 @@ export function ReferenceZonesManager({ vehicleId, refs }: { vehicleId: string; 
   async function handleAdd(values: ReferenceZoneFormValues) {
     setSubmitting(true);
     setError(undefined);
-    const res = await addReferenceZone(vehicleId, values);
+    const res = await addReferenceZone(vehicleId, toFormData(values));
     setSubmitting(false);
     if ("error" in res) { setError(res.error); return; }
     toast("Reference zone added");
@@ -40,7 +50,7 @@ export function ReferenceZonesManager({ vehicleId, refs }: { vehicleId: string; 
     if (!editing) return;
     setSubmitting(true);
     setError(undefined);
-    const res = await updateReferenceZone(editing.id, vehicleId, values);
+    const res = await updateReferenceZone(editing.id, vehicleId, toFormData(values));
     setSubmitting(false);
     if ("error" in res) { setError(res.error); return; }
     toast("Reference zone updated");

@@ -6,16 +6,6 @@ import { VEHICLE_IMAGE_BUCKET } from "@/lib/data";
 
 export type ActionResult = { ok: true; id?: string } | { error: string };
 
-export type VehicleInput = {
-  make: string;
-  model: string;
-  year: number;
-  bodyStyle: string;
-  status: "draft" | "published";
-  vin: string;
-  photo?: File | null;
-};
-
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 async function requireAdmin() {
@@ -26,18 +16,38 @@ async function requireAdmin() {
   return { supabase, user, isAdmin: profile?.role === "admin" };
 }
 
-function validate(input: VehicleInput): string | null {
-  if (!input.make.trim()) return "Make is required.";
-  if (!input.model.trim()) return "Model is required.";
+type ParsedVehicleInput = {
+  make: string; model: string; year: number; bodyStyle: string;
+  status: "draft" | "published"; vin: string; photo: File | null;
+};
+
+function parseVehicleFormData(formData: FormData): ParsedVehicleInput | { error: string } {
+  const make = String(formData.get("make") || "").trim();
+  const model = String(formData.get("model") || "").trim();
+  const year = parseInt(String(formData.get("year") || ""), 10);
+  const bodyStyle = String(formData.get("bodyStyle") || "").trim();
+  const status = String(formData.get("status") || "");
+  const vin = String(formData.get("vin") || "").trim().toUpperCase();
+  const photo = formData.get("photo");
+
+  if (!make) return { error: "Make is required." };
+  if (!model) return { error: "Model is required." };
   const currentYear = new Date().getFullYear();
-  if (!Number.isInteger(input.year) || input.year < 1980 || input.year > currentYear + 1) {
-    return `Year must be between 1980 and ${currentYear + 1}.`;
+  if (!Number.isInteger(year) || year < 1980 || year > currentYear + 1) {
+    return { error: `Year must be between 1980 and ${currentYear + 1}.` };
   }
-  if (input.status !== "draft" && input.status !== "published") return "Invalid status.";
-  if (input.vin && !VIN_RE.test(input.vin)) return "VIN must be 17 characters (letters and digits only, no I/O/Q).";
-  return null;
+  if (status !== "draft" && status !== "published") return { error: "Invalid status." };
+  if (vin && !VIN_RE.test(vin)) return { error: "VIN must be 17 characters (letters and digits only, no I/O/Q)." };
+
+  return {
+    make, model, year, bodyStyle, status, vin,
+    photo: photo instanceof File && photo.size > 0 ? photo : null,
+  };
 }
 
+// Server Actions can't accept a File nested inside a plain object argument —
+// only FormData (or a bare File) serializes reliably across the RSC boundary.
+// Callers build a FormData from the form's values instead of passing them directly.
 async function uploadVehiclePhoto(
   supabase: ReturnType<typeof createClient>,
   vehicleId: string,
@@ -51,31 +61,31 @@ async function uploadVehiclePhoto(
   return error ? null : path;
 }
 
-export async function createVehicle(input: VehicleInput): Promise<ActionResult> {
+export async function createVehicle(formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { error: "Connect a database first." };
   const { supabase, user, isAdmin } = await requireAdmin();
   if (!isAdmin || !user) return { error: "Admin access required." };
 
-  const err = validate(input);
-  if (err) return { error: err };
+  const parsed = parseVehicleFormData(formData);
+  if ("error" in parsed) return parsed;
 
   const { data, error } = await supabase
     .from("vehicles")
     .insert({
-      make: input.make.trim(),
-      model: input.model.trim(),
-      year: input.year,
-      body_style: input.bodyStyle.trim() || null,
-      status: input.status,
-      vin: input.vin.trim().toUpperCase() || null,
+      make: parsed.make,
+      model: parsed.model,
+      year: parsed.year,
+      body_style: parsed.bodyStyle || null,
+      status: parsed.status,
+      vin: parsed.vin || null,
       created_by: user.id,
     })
     .select("id")
     .single();
   if (error || !data) return { error: error?.message || "Could not create vehicle." };
 
-  if (input.photo) {
-    const path = await uploadVehiclePhoto(supabase, data.id, input.photo);
+  if (parsed.photo) {
+    const path = await uploadVehiclePhoto(supabase, data.id, parsed.photo);
     if (path) await supabase.from("vehicles").update({ image_path: path }).eq("id", data.id);
   }
 
@@ -85,8 +95,8 @@ export async function createVehicle(input: VehicleInput): Promise<ActionResult> 
   await supabase.from("vehicle_references").insert({
     vehicle_id: data.id,
     zone_label: "A",
-    ref_code: input.vin.trim().toUpperCase() || null,
-    status: input.status,
+    ref_code: parsed.vin || null,
+    status: parsed.status,
     created_by: user.id,
   });
 
@@ -97,30 +107,30 @@ export async function createVehicle(input: VehicleInput): Promise<ActionResult> 
   return { ok: true, id: data.id };
 }
 
-export async function updateVehicle(id: string, input: VehicleInput): Promise<ActionResult> {
+export async function updateVehicle(id: string, formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured()) return { error: "Connect a database first." };
   const { supabase, user, isAdmin } = await requireAdmin();
   if (!isAdmin || !user) return { error: "Admin access required." };
 
-  const err = validate(input);
-  if (err) return { error: err };
+  const parsed = parseVehicleFormData(formData);
+  if ("error" in parsed) return parsed;
 
   const { error } = await supabase
     .from("vehicles")
     .update({
-      make: input.make.trim(),
-      model: input.model.trim(),
-      year: input.year,
-      body_style: input.bodyStyle.trim() || null,
-      status: input.status,
-      vin: input.vin.trim().toUpperCase() || null,
+      make: parsed.make,
+      model: parsed.model,
+      year: parsed.year,
+      body_style: parsed.bodyStyle || null,
+      status: parsed.status,
+      vin: parsed.vin || null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
   if (error) return { error: error.message };
 
-  if (input.photo) {
-    const path = await uploadVehiclePhoto(supabase, id, input.photo);
+  if (parsed.photo) {
+    const path = await uploadVehiclePhoto(supabase, id, parsed.photo);
     if (path) await supabase.from("vehicles").update({ image_path: path }).eq("id", id);
   }
 
